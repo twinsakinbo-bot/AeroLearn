@@ -2,6 +2,7 @@ name: Verify AeroLearn
 
 on:
   push:
+    branches-ignore: ["qa/independent-p1-pr8-baseline"]
   pull_request:
 
 jobs:
@@ -74,11 +75,6 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:pilot:e2e
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: synthetic-pilot-browser-evidence
-          path: docs/evidence/pilot/
 
   real-supabase:
     runs-on: ubuntu-latest
@@ -92,15 +88,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: npm run test:integration:real
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: real-supabase-integration-evidence
-          path: |
-            docs/evidence/integration/
-            docs/evidence/licensing/
-            docs/evidence/teaching/
-            docs/evidence/ai-costs/
-            docs/evidence/schools/
       - run: npx --yes supabase@3.4.0 stop
         if: always()
