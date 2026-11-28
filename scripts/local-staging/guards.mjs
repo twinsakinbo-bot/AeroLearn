@@ -38,6 +38,7 @@ export function safeEnvironment(parent, cfg) {
     NEXT_PUBLIC_SITE_URL: site,
     INSTITUTIONAL_MVP_ENABLED: "true",
     INSTITUTIONAL_LICENSING_ENABLED: "true",
+    INSTITUTIONAL_REPORTS_ENABLED: "true",
     MOCK_DRAFT_REVIEW_ENABLED: "false",
     VERCEL_ENV: "preview",
   }

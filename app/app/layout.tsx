@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { TeachingLink } from "@/components/ui/teaching-link"
 import { InstitutionalLink } from "@/components/ui/institutional-link"
 import { BottomNav } from "@/components/ui/bottom-nav"
 import { Logo } from "@/components/ui/logo"
@@ -437,6 +438,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         >
           <NavSections collapsed={collapsed} pathname={pathname} unread={unread} />
           <InstitutionalLink collapsed={collapsed} />
+          <TeachingLink collapsed={collapsed} />
         </nav>
 
         <div className="shrink-0 border-t border-hairline p-3">
@@ -511,6 +513,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 onNavigate={() => setDrawerOpen(false)}
               />
               <InstitutionalLink onNavigate={() => setDrawerOpen(false)} />
+              <TeachingLink onNavigate={() => setDrawerOpen(false)} />
             </nav>
 
             <div className="shrink-0 space-y-1 border-t border-hairline p-3">
