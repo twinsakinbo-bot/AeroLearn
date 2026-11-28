@@ -10,7 +10,7 @@ function Run-Checked {
     if ($LASTEXITCODE -ne 0) { throw "$Program failed (exit $LASTEXITCODE)." }
 }
 $Branch = (& git branch --show-current).Trim()
-if ($LASTEXITCODE -ne 0 -or $Branch -notin @('integration/p0-a-waec-staging','security/p0-a-assessment-hardening','feat/p0-b-institutional-licensing','feat/p0-c-teacher-dashboard')) { throw 'Use an authorized integration, security, P0-B or P0-C branch in a dedicated checkout.' }
+if ($LASTEXITCODE -ne 0 -or $Branch -notin @('integration/p0-a-waec-staging','security/p0-a-assessment-hardening','feat/p0-b-institutional-licensing','feat/p0-c-teacher-dashboard','feat/p0-d-ai-cost-controls')) { throw 'Use an authorized integration, security, P0-B, P0-C or P0-D branch in a dedicated checkout.' }
 $EnvFiles = @(Get-ChildItem -Force -File | Where-Object { $_.Name -match '^\.env($|\.)' -and $_.Name -ne '.env.example' })
 if ($EnvFiles.Count -gt 0) { throw 'Use a fresh dedicated checkout without .env files. Do not copy production credentials.' }
 if (Test-Path 'supabase/.temp/project-ref') { throw 'This checkout is linked to a hosted Supabase project. Use a fresh checkout.' }

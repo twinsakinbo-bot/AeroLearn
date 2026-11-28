@@ -1,3 +1,5 @@
+import { AiCostError } from "@/lib/ai-cost-core"
+import { withAiAuthorization } from "@/lib/ai-execution"
 /**
  * Generates a practice quiz with Groq.
  *
@@ -164,7 +166,7 @@ async function ask(prompt: string, maxTokens: number, jsonMode: boolean): Promis
   return completion.choices[0]?.message?.content || ""
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
   const limited = await enforceAiRateLimit(gate.uid)
@@ -220,6 +222,7 @@ export async function POST(req: Request) {
       try {
         reply = await ask(prompt, budget, jsonMode)
       } catch (error) {
+      if (error instanceof AiCostError && !error.retryable) throw error
         console.error(`ai-quiz: Groq call failed (jsonMode=${jsonMode}):`, error)
         continue
       }
@@ -229,7 +232,7 @@ export async function POST(req: Request) {
         .filter((question): question is QuizQuestion => question !== null)
 
       if (questions.length > 0) break
-      console.error(`ai-quiz: nothing usable in the reply (jsonMode=${jsonMode}):`, reply.slice(0, 500))
+      console.error(`ai-quiz: nothing usable in the reply (jsonMode=${jsonMode}):`)
     }
 
     if (questions.length === 0) {
@@ -256,3 +259,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Failed to generate questions. Please try again." }, { status: 500 })
   }
 }
+
+export const POST = withAiAuthorization("quiz", handlePost)

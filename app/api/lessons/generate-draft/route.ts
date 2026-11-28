@@ -1,3 +1,4 @@
+import { withAiAuthorization } from "@/lib/ai-execution"
 import { NextResponse } from "next/server"
 
 import { aiKey, chatCompletion } from "@/lib/ai-provider"
@@ -35,7 +36,7 @@ export async function DELETE(request: Request) {
   return NextResponse.json({ success: true })
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const gate = await requireAdmin(request)
   if (!gate.ok) return gate.response
   if (!aiKey) return NextResponse.json({ error: "COARENA_API_KEY is not configured." }, { status: 503 })
@@ -98,3 +99,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not generate this draft. Try again." }, { status: 502 })
   }
 }
+
+export const POST = withAiAuthorization("lesson-draft", handlePost)

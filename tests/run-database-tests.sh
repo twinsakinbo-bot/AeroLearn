@@ -17,9 +17,10 @@ run_sql() {
   docker exec -i "$test_container" psql -X -q -U postgres -v ON_ERROR_STOP=1 < "$1"
 }
 docker cp tests/fixtures/licensing-fixture.sql "$test_container:/tmp/aerolearn-licensing-fixture.sql"
+docker cp tests/fixtures/ai-cost-fixture.sql "$test_container:/tmp/aerolearn-ai-cost-fixture.sql"
 run_sql tests/fixtures/supabase-bootstrap.sql
 for migration in supabase/migrations/*.sql; do run_sql "$migration"; done
-for test_file in tests/security-policies.sql tests/security-access.sql tests/payment-approval.sql tests/licence-redemption.sql tests/shared-rate-limit.sql tests/institutional-security.sql tests/mock-exam-sessions.sql tests/targeted-hardening.sql tests/profile-integrity.sql tests/institutional-licensing.sql tests/institutional-payment-integrity.sql tests/teacher-report-security.sql tests/teacher-report-reconciliation.sql; do
+for test_file in tests/security-policies.sql tests/security-access.sql tests/payment-approval.sql tests/licence-redemption.sql tests/shared-rate-limit.sql tests/institutional-security.sql tests/mock-exam-sessions.sql tests/targeted-hardening.sql tests/profile-integrity.sql tests/institutional-licensing.sql tests/institutional-payment-integrity.sql tests/teacher-report-security.sql tests/teacher-report-reconciliation.sql tests/ai-cost-security.sql tests/provider-integrity.sql; do
   run_sql "$test_file"
 done
 bash tests/institutional-concurrency.sh "$test_container"
@@ -27,5 +28,6 @@ bash tests/invitation-rate-concurrency.sh "$test_container"
 node tests/profile-concurrency.mjs "$test_container"
 node tests/licensing-concurrency.mjs "$test_container"
 node tests/teacher-concurrency.mjs "$test_container"
+node tests/ai-cost-concurrency.mjs "$test_container"
 node tests/payment-reference-upgrade.mjs "$test_container"
 echo "Database migration and access checks passed."

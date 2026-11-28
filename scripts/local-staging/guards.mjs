@@ -39,6 +39,10 @@ export function safeEnvironment(parent, cfg) {
     INSTITUTIONAL_MVP_ENABLED: "true",
     INSTITUTIONAL_LICENSING_ENABLED: "true",
     INSTITUTIONAL_REPORTS_ENABLED: "true",
+    AI_COST_CONTROLS_ENABLED: "true",
+    AI_COST_REPORTS_ENABLED: "true",
+    INSTITUTIONAL_AI_ENABLED: "false",
+    AI_PROVIDER_MODE: "stub",
     MOCK_DRAFT_REVIEW_ENABLED: "false",
     VERCEL_ENV: "preview",
   }
