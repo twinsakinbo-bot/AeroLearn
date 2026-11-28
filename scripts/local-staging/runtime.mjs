@@ -1,3 +1,4 @@
+import { seedSyntheticAiCosts } from "./seed-ai-costs.mjs"
 import assert from "node:assert/strict"
 import { execFileSync, spawn } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync, cpSync, readdirSync } from "node:fs"
@@ -10,7 +11,7 @@ const root = resolve(import.meta.dirname, "../.."),
   runtime = resolve(dir, "runtime")
 process.chdir(root)
 assert.ok(
-  ["integration/p0-a-waec-staging", "security/p0-a-assessment-hardening", "feat/p0-b-institutional-licensing", "feat/p0-c-teacher-dashboard"].includes(
+  ["integration/p0-a-waec-staging", "security/p0-a-assessment-hardening", "feat/p0-b-institutional-licensing", "feat/p0-c-teacher-dashboard", "feat/p0-d-ai-cost-controls"].includes(
     execFileSync("git", ["branch", "--show-current"], { encoding: "utf8" }).trim(),
   ),
   "Use an authorized local staging branch",
@@ -146,6 +147,7 @@ if (action === "start") {
       "insert into institutional_private.operators(user_id) values($1) on conflict do nothing",
       [accounts.operator.id],
     )
+    await seedSyntheticAiCosts(pool, accounts.operator.id, cfg)
     const schools = {}
     for (const school of ["A", "B"]) {
       let org = (

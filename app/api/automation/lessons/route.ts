@@ -36,6 +36,9 @@ async function execute(request: Request) {
   }
 
   const headers = new Headers({ authorization: request.headers.get("authorization") || "", "content-type": "application/json" })
+  for (const key of ["x-institution-id", "x-institution-term-id", "x-cron-secret"]) {
+    const value = request.headers.get(key); if (value !== null) headers.set(key, value)
+  }
   const start = Number.isInteger(state.cursor) ? state.cursor % combinations.length : 0
   const tasks: Array<{ index: number; classLevel: string; subject: string; action: "plan" | "write" | "review"; topicTitle?: string }> = []
   for (let offset = 0; offset < combinations.length && tasks.length < 3; offset++) {

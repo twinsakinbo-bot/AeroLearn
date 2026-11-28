@@ -2,7 +2,7 @@
 param(
  [Parameter(Mandatory=$true)][ValidateSet('operator','schoolAdminA','schoolAdminB','teacherA','teacherB','learnerA','learnerB','dan')][string]$Role,
  [ValidateSet('GET','POST')][string]$Method='GET',
- [ValidateSet('/api/institutional','/api/institutional/teaching','/api/mock-exams','/api/ai-quiz')][string]$Path='/api/institutional',
+ [ValidateSet('/api/institutional','/api/institutional/teaching','/api/institutional/ai-costs','/api/mock-exams','/api/ai-quiz')][string]$Path='/api/institutional',
  [ValidateSet('A','B')][string]$School='A',
  [string]$Body
 )

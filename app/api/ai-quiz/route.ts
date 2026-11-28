@@ -1,3 +1,4 @@
+import { withAiAuthorization } from "@/lib/ai-execution"
 /**
  * Generates a practice quiz with Groq.
  *
@@ -164,7 +165,7 @@ async function ask(prompt: string, maxTokens: number, jsonMode: boolean): Promis
   return completion.choices[0]?.message?.content || ""
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
   const limited = await enforceAiRateLimit(gate.uid)
@@ -256,3 +257,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Failed to generate questions. Please try again." }, { status: 500 })
   }
 }
+
+export const POST = withAiAuthorization("quiz", handlePost)

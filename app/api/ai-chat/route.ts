@@ -1,3 +1,4 @@
+import { withAiAuthorization } from "@/lib/ai-execution"
 /**
  * The AI assistant behind the chat bubble, the lesson-page helper and the
  * messages screen.
@@ -55,7 +56,7 @@ function webUrlOrNull(raw: unknown): string | null {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
   const limited = await enforceAiRateLimit(gate.uid)
@@ -194,3 +195,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Failed to generate AI response" }, { status: 500 })
   }
 }
+
+export const POST = withAiAuthorization("chat", handlePost)

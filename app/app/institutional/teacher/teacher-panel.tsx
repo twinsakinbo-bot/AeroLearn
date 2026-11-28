@@ -71,6 +71,14 @@ export default function TeacherPanel() {
           <CohortProgress key={school} school={school} context={context} />
         )}
       {context?.operator && (
+        <Link
+          href="/app/institutional/ai-costs"
+          className="btn-secondary inline-flex"
+        >
+          Internal AI costs
+        </Link>
+      )}
+      {context?.operator && (
         <OperatorSetup
           key={school}
           school={school}

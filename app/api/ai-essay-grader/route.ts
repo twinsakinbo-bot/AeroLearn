@@ -1,3 +1,4 @@
+import { withAiAuthorization } from "@/lib/ai-execution"
 import { denyProtectedLearner } from '@/lib/institutional/safeguards'
 import { NextResponse } from "next/server"
 import { aiKey, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
@@ -21,7 +22,7 @@ const MAX_QUESTION_CHARS = 2_000
 
 const apiKey = aiKey
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const authHeader = req.headers.get("authorization")
   if (!authHeader?.startsWith("Bearer ")) {
     return NextResponse.json({ error: "You need to be signed in." }, { status: 401 })
@@ -128,3 +129,5 @@ WAEC standard marking scheme, and reply in Markdown exactly in this shape:
   }
 }
 
+
+export const POST = withAiAuthorization("essay", handlePost)

@@ -36,12 +36,14 @@ jobs:
             if ($errors.Count) { $errors | Format-List; throw "PowerShell parse failed: $file" }
           }
       - run: npm test
+      - run: node tests/ai-provider-direct.mjs
       - run: npm run test:math-review
       - run: npm run build
       - run: npm run test:http
       - run: npm run test:institutional:http
       - run: node tests/mock-start-preflight-http.mjs
       - run: node tests/teaching-gates-http.mjs
+      - run: node tests/ai-cost-gates-http.mjs
 
   desktop:
     runs-on: ubuntu-latest
@@ -95,5 +97,6 @@ jobs:
             docs/evidence/integration/
             docs/evidence/licensing/
             docs/evidence/teaching/
+            docs/evidence/ai-costs/
       - run: npx --yes supabase@3.4.0 stop
         if: always()
