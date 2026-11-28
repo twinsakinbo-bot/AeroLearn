@@ -1,0 +1,50 @@
+name: Independent AeroLearn PR 8 school
+on:
+  push:
+    branches: [qa/independent-p1-pr8-school-r3]
+permissions:
+  contents: read
+concurrency:
+  group: aerolearn-independent-p1-school
+  cancel-in-progress: false
+jobs:
+  linux-local:
+    if: github.repository == 'twinsakinbo-bot/AeroLearn' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify pinned application and QA-only diff
+        env:
+          APP_SHA: 52e4dcc5f301f002ef3ca50424f59d9020ee5d58
+        run: |
+          git merge-base --is-ancestor "$APP_SHA" HEAD
+          git diff --exit-code "$APP_SHA" HEAD -- . ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/independent-acceptance.yml' ':(exclude)tests/qa/p1-acceptance.mjs' ':(exclude)tests/qa/p1-browser.mjs' ':(exclude)tests/qa/p1-db.mjs' ':(exclude)vercel.json'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Start isolated Supabase
+        run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/supabase-start-private.log" 2>&1
+      - name: Run independent acceptance
+        env:
+          QA_EVIDENCE: ${{ runner.temp }}/aerolearn-acceptance
+        run: |
+          set -euo pipefail
+          group=qa_loopback
+          sudo groupadd "$group"
+          sudo usermod -a -G "$group" "$USER"
+          gid="$(getent group "$group" | cut -d: -f3)"
+          sudo iptables -I OUTPUT 1 -m owner --gid-owner "$gid" ! -o lo -j REJECT
+          sudo ip6tables -I OUTPUT 1 -m owner --gid-owner "$gid" ! -o lo -j REJECT
+          trap 'sudo iptables -D OUTPUT -m owner --gid-owner "$gid" ! -o lo -j REJECT; sudo ip6tables -D OUTPUT -m owner --gid-owner "$gid" ! -o lo -j REJECT' EXIT
+          sudo -u "$USER" -g "$group" -- env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" QA_EVIDENCE="$QA_EVIDENCE" GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" NEXT_TELEMETRY_DISABLED=1 node --import tsx tests/qa/p1-acceptance.mjs
+      - name: Stop isolated Supabase
+        if: always()
+        run: npx --yes supabase@3.4.0 stop > "$RUNNER_TEMP/supabase-stop-private.log" 2>&1
