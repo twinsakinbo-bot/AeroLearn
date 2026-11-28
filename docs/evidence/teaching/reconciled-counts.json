@@ -1,0 +1,41 @@
+{
+  "expected": {
+    "enrolled": 3,
+    "invited": 1,
+    "activated": 2,
+    "active": 2,
+    "both": 1,
+    "exactly_one": 1,
+    "none": 1,
+    "correct": 12,
+    "items": 15
+  },
+  "actual": {
+    "active": 2,
+    "invited": 1,
+    "enrolled": 3,
+    "activated": 2,
+    "withdrawn": 1,
+    "pending_all": 3,
+    "completed_both": 1,
+    "completed_none": 1,
+    "pending_current": 2,
+    "currently_enrolled": 2,
+    "currently_activated": 1,
+    "completed_both_active": 1,
+    "completed_exactly_one": 1,
+    "completed_at_least_one": 2,
+    "completed_both_current": 1,
+    "invitation_not_recorded": 2
+  },
+  "subjects": [
+    {
+      "items": 15,
+      "correct": 12,
+      "subject": "economics",
+      "learners": 2,
+      "percentage": 80,
+      "submissions": 3
+    }
+  ]
+}

@@ -41,6 +41,7 @@ jobs:
       - run: npm run test:http
       - run: npm run test:institutional:http
       - run: node tests/mock-start-preflight-http.mjs
+      - run: node tests/teaching-gates-http.mjs
 
   desktop:
     runs-on: ubuntu-latest
@@ -93,5 +94,6 @@ jobs:
           path: |
             docs/evidence/integration/
             docs/evidence/licensing/
+            docs/evidence/teaching/
       - run: npx --yes supabase@3.4.0 stop
         if: always()
