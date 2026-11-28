@@ -2,6 +2,7 @@ name: Verify AeroLearn
 
 on:
   push:
+    branches-ignore: [qa/independent-p0c-pr6]
   pull_request:
 
 jobs:

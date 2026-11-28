@@ -28,7 +28,8 @@
       "integration/p0-a-waec-staging": false,
       "security/p0-a-assessment-hardening": false,
       "feat/p0-b-institutional-licensing": false,
-      "feat/p0-c-teacher-dashboard": false
+      "feat/p0-c-teacher-dashboard": false,
+      "qa/independent-p0c-pr6": false
     }
   }
 }
