@@ -30,7 +30,8 @@
       "feat/p0-b-institutional-licensing": false,
       "feat/p0-c-teacher-dashboard": false,
       "feat/p0-d-ai-cost-controls": false,
-      "feat/p1-school-partnership": false
+      "feat/p1-school-partnership": false,
+      "qa/independent-p1-pr8-rehearsal-diagnostics-91c988e": false
     }
   }
 }
