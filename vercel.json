@@ -29,7 +29,8 @@
       "security/p0-a-assessment-hardening": false,
       "feat/p0-b-institutional-licensing": false,
       "feat/p0-c-teacher-dashboard": false,
-      "feat/p0-d-ai-cost-controls": false
+      "feat/p0-d-ai-cost-controls": false,
+      "qa/independent-p0d-pr7-baseline": false
     }
   }
 }
