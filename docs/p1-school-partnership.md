@@ -1,5 +1,7 @@
 # P1 school partnership preview
 
+S01 rendering supplement: [root cause, before/after browser evidence, exact independent assertions and final verification instructions](p1-s01-rendering-fix.md). The private page's URL remains unchanged; its server gate now precedes the client account shell. Disabled pages serve a static informational unavailable view rather than relying on a streamed 404 marker. Disabled API operations remain 404. No policy or data migration changes.
+
 ## Accepted baseline and page inventory
 
 The owner approved PR #7 at **`2b293a4819c15e940d2b17c8bb627c463149f14c`**, reporting OpenBot zero outstanding findings and Dan's 100/100 original plus 7/7 supplemental checks. The exact head and ten green checks were verified before merge **only into `integration/p0-a-waec-staging`**, producing **`e7836aca58bed885adfa80ce5a32629cbd0de379`**. Both integration workflows passed: [46188147750](https://github.com/twinsakinbo-bot/AeroLearn/actions/runs/46188147750) and [46188151406](https://github.com/twinsakinbo-bot/AeroLearn/actions/runs/46188151406). `feat/p1-school-partnership` starts there. Main remains `94a9c104e70310c10098204ebd6c2f2e4b70eee6`.

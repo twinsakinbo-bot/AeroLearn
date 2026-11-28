@@ -23,6 +23,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: npm audit --audit-level=critical
       - run: npm run lint
       - run: npm run typecheck
@@ -47,6 +48,16 @@ jobs:
       - run: node tests/teaching-gates-http.mjs
       - run: node tests/ai-cost-gates-http.mjs
       - run: node tests/school-demo-gates-http.mjs
+      - run: node tests/e2e/p1-disabled-pages.mjs
+      # Dan's independent assertions are archived and executed byte-for-byte.
+      # Dev is deliberately last: it shares .next with the preceding build checks.
+      - run: cmp tests/fixtures/independent-p1/p1-closed-gate.original.mjs.txt tests/qa/p1-closed-gate.mjs
+      - run: node tests/qa/p1-closed-gate.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p1-closed-gate-browser-evidence
+          path: docs/evidence/schools/gates/
 
   desktop:
     runs-on: ubuntu-latest

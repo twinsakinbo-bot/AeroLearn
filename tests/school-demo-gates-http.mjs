@@ -98,7 +98,7 @@ try {
       assert.ok([200, 404].includes(r.status));
       assert.match(
         html,
-        /NEXT_HTTP_ERROR_FALLBACK;404|This page could not be found/,
+        /<h1[^>]*id="unavailable-heading"[^>]*>Page unavailable<\/h1>/,
       );
       assert.doesNotMatch(
         html,

@@ -1,5 +1,7 @@
 # P1 school partnership engineering evidence
 
+The original HTTP-only gate checks below did not establish visible private-page closure. See the [S01/S32 rendering supplement](../../p1-s01-rendering-fix.md) and `gates/` for the preserved independent failure, narrowly scoped application fix and additional real-browser proof. Independent acceptance is still required on the revised exact head.
+
 Synthetic local verification, 28 November 2026. This is not independent acceptance, a production deployment or evidence of a school booking. The draft PR records its exact head and complete GitHub Actions run URLs; review those checks for that same head.
 
 Baseline: approved PR #7 `2b293a4819c15e940d2b17c8bb627c463149f14c`, merged only into institutional integration as `e7836aca58bed885adfa80ce5a32629cbd0de379`. Both integration runs passed: [46188147750](https://github.com/twinsakinbo-bot/AeroLearn/actions/runs/46188147750), [46188151406](https://github.com/twinsakinbo-bot/AeroLearn/actions/runs/46188151406). Main is unchanged. The 100 original and seven supplemental independent criteria remain the baseline for Dan/OpenBot to repeat.
