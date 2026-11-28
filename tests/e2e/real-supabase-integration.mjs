@@ -1,4 +1,5 @@
 import { verifyAiCostControls } from "./ai-cost-controls.mjs"
+import { verifySchoolPartnership } from "./school-partnership.mjs"
 /** Disposable local Supabase only: real GoTrue, PostgREST, JWTs, RLS and Next. */
 import assert from "node:assert/strict"
 import { verifyTeacherDashboard } from "./teacher-dashboard.mjs"
@@ -171,6 +172,9 @@ try {
         NEXT_PUBLIC_SUPABASE_ANON_KEY: cfg.ANON_KEY,
         SUPABASE_SERVICE_ROLE_KEY: cfg.SERVICE_ROLE_KEY,
         INSTITUTIONAL_MVP_ENABLED: "true",
+        SCHOOL_PARTNERSHIP_PREVIEW_ENABLED: "true",
+        SCHOOL_DEMO_MODE: "dry-run",
+        SCHOOL_DEMO_HASH_KEY: "synthetic-local-only-hash-key-123456789",
         INSTITUTIONAL_LICENSING_ENABLED: "true",
         INSTITUTIONAL_REPORTS_ENABLED: "true",
         AI_COST_CONTROLS_ENABLED: "true",
@@ -432,6 +436,7 @@ try {
   await verifyInstitutionalLicensing({pool,actors,request,command,browser,base,ok,a,b,cohort,learner})
   await verifyTeacherDashboard({pool,admin,actors,cfg,request,browser,base,ok})
   await verifyAiCostControls({pool,admin,actors,cfg,request,browser,base,ok})
+  await verifySchoolPartnership({pool,actors,cfg,request,browser,base})
   const summary =
     "PASS: real local Supabase GoTrue password sign-in and getUser; PostgREST JWT/RLS; two-school isolation; teacher privilege denial and immediate revocation with same JWT; learner privacy and AI safeguards; protected mock allowance; student draft denial; real Next start/retry; 40-question scoring; concurrent exactly-once persistence; foreign attempt/result denial; progress and worked history reload at 360px/1280px.\nSynthetic data only. Hosted project creation refused by free two-project limit; no hosted preview. Mathematics remains draft.\n"
   writeFileSync(`${evidence}/real-supabase-summary.txt`, summary)
