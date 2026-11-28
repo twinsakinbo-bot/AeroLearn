@@ -358,6 +358,27 @@ export default function CostPanel() {
                   Reserved {money(e.reserved_micros, e.currency)} · final{" "}
                   {money(e.final_micros, e.currency)}
                 </p>
+                <p>
+                  Model evidence:{" "}
+                  {e.integrity_failure
+                    ? "Conflict — hold liability; original price cannot reconcile"
+                    : e.model_verified
+                      ? "Exact approved model verified"
+                      : "Awaiting exact model evidence"}
+                </p>
+                {Object.entries(e.provider_refs || {}).map(
+                  ([source, reference]) => (
+                    <p key={source} className="break-all font-mono text-sm">
+                      {source}: {reference}
+                    </p>
+                  ),
+                )}
+                {e.provider_ref &&
+                  !Object.keys(e.provider_refs || {}).length && (
+                    <p className="break-all font-mono text-sm">
+                      Legacy opaque provider reference: {e.provider_ref}
+                    </p>
+                  )}
                 <p>{reportTime(e.created_at)}</p>
                 <button
                   className="btn-secondary"
@@ -395,10 +416,12 @@ export default function CostPanel() {
               Reconcile final provider evidence
             </h2>
             <p>
-              Only uncertain events can receive a new settlement. Unknown usage
-              stays reserved. Recovery may release an expired, never-dispatched
-              reservation; it cannot release dispatched work. Keep evidence
-              outside this ledger and reference it by an opaque UUID.
+              Only uncertain events with verified exact-model evidence can
+              receive a new settlement. Model conflicts cannot be priced using
+              the original contract. Unknown usage stays reserved. Recovery may
+              release an expired, never-dispatched reservation; it cannot
+              release dispatched work. Keep evidence outside this ledger and
+              reference it by an opaque UUID.
             </p>
             <label className="block">
               Event reference

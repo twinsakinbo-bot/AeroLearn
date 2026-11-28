@@ -52,3 +52,5 @@ Stop with Ctrl+C, then `Local-Staging.ps1 -Action Check` and `-Action Stop`. Res
 | D30 | Rollback/off-switch rehearsal and baseline regressions | Inference fails closed, reconciliation records retained; do not restore unmetered provider code with usable keys. All prior 64 criteria, retail fixed workflows, draft Mathematics and shared-assessment restrictions remain. |
 
 Use `tests/ai-cost-security.sql`, `tests/ai-cost-concurrency.mjs`, core/HTTP fixtures and `tests/e2e/ai-cost-controls.mjs` for exact vectors. The concurrency suite uses explicit PostgreSQL blocking barriers, not sleeps to guess a race. No real AI call or billable invoice check is authorized. After OpenBot and Dan independently verify the exact final head, request approval; do not infer rollout approval from green CI.
+
+Provider review supplement: repeat all 94 original criteria plus the [preserved X01/X04 and additional provider-integrity cases](p0-d-provider-integrity.md). Authorized operator views now intentionally include allowlisted opaque provider references. No ordinary staff/learner view, prompt/response or personal-data exclusion is relaxed.

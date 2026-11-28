@@ -95,7 +95,10 @@ const policy = "f5000000-0000-4000-8000-000000000001",
 const reserve = (id, model = "stub-ok") =>
   `select public.ai_cost_reserve('${uid}',null,null,false,'${id}','tutor','stub','${model}','chat',100,200,0,10);`;
 const transition = (id, action, units = {}) =>
-  `select public.ai_cost_transition('${id}','${action}','${uid}',null,null,false,'${JSON.stringify(units)}');`;
+  `select public.ai_cost_transition('${id}','${action}','${uid}',null,null,false,'${JSON.stringify(units)}');` +
+  (action === "dispatch"
+    ? `select public.ai_cost_transition('${id}','observe','${uid}',null,null,false,'{"model_evidence":{"body-model":"stub-ok"}}');`
+    : "");
 const assertCounter = (reserved, settled, flight) =>
   assert.equal(
     sql(
@@ -336,6 +339,34 @@ assert.equal(
   "120",
 );
 assertCounter(0, 215, 0);
+// Barrier 7: correlation observation/settlement versus duplicate uncertainty.
+const correlated = crypto.randomUUID(),
+  ref = "req-raceSynthetic12345";
+sql(reserve(correlated) + transition(correlated, "dispatch"));
+const m = session("ai-correlation-a"),
+  n = session("ai-correlation-b"),
+  meta = { provider_refs: { "x-coarena-request-id": ref } };
+m.write(
+  "begin;" +
+    transition(correlated, "observe", meta) +
+    transition(correlated, "settle", { input: 80, output: 10, cached: 0 }) +
+    "select 'CORRELATED_SETTLED';",
+);
+await m.marker("CORRELATED_SETTLED");
+n.write(transition(correlated, "uncertain", { ...meta, outcome: "timeout" }));
+n.end();
+await blocked("ai-correlation-b");
+m.write("commit;");
+m.end();
+assert.equal((await m.done).code, 0);
+assert.equal((await n.done).code, 0);
+assertCounter(0, 315, 0);
+assert.equal(
+  sql(
+    `select provider_ref||','||state from ai_finance.events where id='${correlated}'`,
+  ),
+  ref + ",settled",
+);
 console.log(
-  "AI finance concurrency: six explicit row-lock barriers passed; last funds, event replay, once-only cached settlement, live school revocation, cross-term school/account caps, operator revocation; fallback liability held and original-WAT-day late settlement reconciled. No provider network calls.",
+  "AI finance concurrency: seven explicit row-lock barriers passed; last funds, event replay, once-only cached settlement, live school revocation, cross-term school/account caps, operator revocation, duplicate correlation/settlement; fallback liability held and original-WAT-day late settlement reconciled. No provider network calls.",
 );

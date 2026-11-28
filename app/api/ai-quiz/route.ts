@@ -1,3 +1,4 @@
+import { AiCostError } from "@/lib/ai-cost-core"
 import { withAiAuthorization } from "@/lib/ai-execution"
 /**
  * Generates a practice quiz with Groq.
@@ -221,6 +222,7 @@ async function handlePost(req: Request) {
       try {
         reply = await ask(prompt, budget, jsonMode)
       } catch (error) {
+      if (error instanceof AiCostError && !error.retryable) throw error
         console.error(`ai-quiz: Groq call failed (jsonMode=${jsonMode}):`, error)
         continue
       }
@@ -230,7 +232,7 @@ async function handlePost(req: Request) {
         .filter((question): question is QuizQuestion => question !== null)
 
       if (questions.length > 0) break
-      console.error(`ai-quiz: nothing usable in the reply (jsonMode=${jsonMode}):`, reply.slice(0, 500))
+      console.error(`ai-quiz: nothing usable in the reply (jsonMode=${jsonMode}):`)
     }
 
     if (questions.length === 0) {

@@ -3,7 +3,7 @@ begin;
 \i /tmp/aerolearn-ai-cost-fixture.sql
 set local timezone='Pacific/Honolulu';
 create function pg_temp.reserve_cost(event uuid,actor uuid default 'b0000000-0000-4000-8000-000000000008',org uuid default null,term uuid default null,model text default 'stub-ok',feature text default 'tutor') returns jsonb language sql as $$select public.ai_cost_reserve(actor,org,term,false,event,feature,'stub',model,'chat',100,200,0,10)$$;
-create function pg_temp.transition_cost(event uuid,action text,units jsonb default '{}',actor uuid default 'b0000000-0000-4000-8000-000000000008') returns jsonb language sql as $$select public.ai_cost_transition(event,action,actor,null,null,false,units)$$;
+create function pg_temp.transition_cost(event uuid,action text,units jsonb default '{}',actor uuid default 'b0000000-0000-4000-8000-000000000008') returns jsonb language plpgsql as $$declare result jsonb;begin result:=public.ai_cost_transition(event,action,actor,null,null,false,units);if action='dispatch' and (result->>'dispatch')::boolean then perform public.ai_cost_transition(event,'observe',actor,null,null,false,'{"model_evidence":{"body-model":"stub-ok"}}');end if;return result;end $$;
 -- 1000 full-context input + 10 output*2 = 1020 micros, not prompt length.
 select pg_temp.reserve_cost('e3000000-0000-4000-8000-000000000001');
 select pg_temp.reserve_cost('e3000000-0000-4000-8000-000000000001');

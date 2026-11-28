@@ -122,6 +122,8 @@ export function withAiAuthorization(
       }
       return await scopes.run(scope, async () => {
         const result = await handler(request);
+        if (scope.failure && !scope.failure.retryable)
+          return response(scope.failure.message, scope.failure.status);
         if (result.ok) {
           const live = await financeLedger("ai_cost_authorize", {
             p_actor: scope.actor,
@@ -143,12 +145,14 @@ export function withAiAuthorization(
       });
     } catch (error) {
       const safe =
-        error instanceof AiCostError
-          ? error
-          : new AiCostError(
-              503,
-              "AI authorization or accounting is unavailable.",
-            );
+        scope.failure && !scope.failure.retryable
+          ? scope.failure
+          : error instanceof AiCostError
+            ? error
+            : new AiCostError(
+                503,
+                "AI authorization or accounting is unavailable.",
+              );
       return response(safe.message, safe.status);
     }
   };

@@ -16,6 +16,7 @@ export type AiScope = {
   feature: AiFeature;
   signal: AbortSignal;
   failure?: AiCostError;
+  uncertain?: boolean;
 };
 export class AiCostError extends Error {
   constructor(
@@ -31,22 +32,29 @@ export type Ledger = (
   name: string,
   args: Record<string, unknown>,
 ) => Promise<{ data: any; error: { code?: string } | null }>;
-/** Retain only known opaque request identifiers, never arbitrary provider text. */
-export function opaqueProviderReference(value: unknown): string | undefined {
-  return typeof value === "string" &&
-    (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
-      value,
-    ) ||
-      /^(?:chatcmpl|cmpl|req|resp)-[A-Za-z0-9]{8,96}$/.test(value))
-    ? value
-    : undefined;
-}
+export { opaqueProviderReference } from "./ai-provider-observation";
+import {
+  bodyObservation,
+  type ObserveProvider,
+  type ProviderObservation,
+} from "./ai-provider-observation";
 export type Usage = { input: number; output: number; cached: number };
 const natural = (n: unknown): n is number =>
   Number.isSafeInteger(n) && Number(n) >= 0;
 export function billableUsage(body: any, mode: "chat" | "audio"): Usage | null {
   const u = body?.usage;
-  if (!u || typeof u !== "object") return null;
+  if (!u || typeof u !== "object" || Array.isArray(u)) return null;
+  if (
+    mode === "chat" &&
+    (!u.prompt_tokens_details ||
+      typeof u.prompt_tokens_details !== "object" ||
+      Array.isArray(u.prompt_tokens_details) ||
+      (u.completion_tokens_details !== undefined &&
+        u.completion_tokens_details !== null &&
+        (typeof u.completion_tokens_details !== "object" ||
+          Array.isArray(u.completion_tokens_details))))
+  )
+    return null;
   if (mode === "audio")
     return natural(u.input_bytes) &&
       Object.keys(u).every((k) => k === "input_bytes")
@@ -132,9 +140,21 @@ export async function meteredAttempt<T>(
     images: number;
     output: number;
   },
-  invoke: (event: string) => Promise<{ body: T; ok: boolean }>,
+  invoke: (
+    event: string,
+    observe: ObserveProvider,
+  ) => Promise<{ body: T; ok: boolean; status?: number }>,
   event = crypto.randomUUID(),
 ): Promise<T> {
+  if (scope.failure && !scope.failure.retryable) throw scope.failure;
+  if (scope.uncertain) {
+    const error = new AiCostError(
+      503,
+      "A previous provider attempt has unresolved billing; automatic redispatch is blocked.",
+    );
+    scope.failure = error;
+    throw error;
+  }
   const identity = {
     p_actor: scope.actor,
     p_org: scope.org,
@@ -157,9 +177,37 @@ export async function meteredAttempt<T>(
   let reserved = false,
     dispatched = false;
   const started = Date.now();
+  let integrityFailure = false,
+    verified = false,
+    billingSettled = false;
+  const captured: ProviderObservation = {
+    provider_refs: {},
+    model_evidence: {},
+    model_mismatch: false,
+  };
+  const observe: ObserveProvider = async (observation) => {
+    Object.assign(captured.provider_refs!, observation.provider_refs);
+    Object.assign(captured.model_evidence!, observation.model_evidence);
+    captured.model_mismatch = Boolean(
+      captured.model_mismatch || observation.model_mismatch,
+    );
+    const result = await transition("observe", {
+      ...captured,
+      model_complete: observation.model_complete === true,
+    });
+    integrityFailure =
+      integrityFailure ||
+      captured.model_mismatch === true ||
+      result?.integrity_failure === true;
+    verified = result?.model_verified === true;
+  };
   const uncertain = async (outcome: string) => {
+    scope.uncertain = true;
     try {
-      await transition("uncertain", { outcome });
+      await transition("uncertain", {
+        ...captured,
+        outcome: integrityFailure ? "model_integrity" : outcome,
+      });
     } catch {
       /* Dispatch remains held; operator recovery never assumes zero. */
     }
@@ -183,6 +231,11 @@ export async function meteredAttempt<T>(
         ? new AiCostError(409, "This provider event has already been reserved.")
         : financeError();
     reserved = true;
+    if (
+      r.data.approved_model !== config.model ||
+      r.data.pricing_contract !== "exact-model-v1"
+    )
+      throw financeError();
     if (scope.signal.aborted) {
       await transition("release");
       reserved = false;
@@ -193,8 +246,22 @@ export async function meteredAttempt<T>(
     const ack = await transition("dispatch");
     if (ack?.dispatch !== true)
       throw new AiCostError(409, "Provider dispatch was already consumed.");
-    const response = await invoke(event);
+    const response = await invoke(event, observe);
+    const failed = providerFailed(response.body, response.ok);
+    // Capture body identifiers/model evidence even if usage normalization fails.
+    await observe({
+      ...bodyObservation(response.body, config.model),
+      model_complete:
+        !failed ||
+        ((response.body as any)?.usage !== undefined &&
+          (response.body as any)?.usage !== null),
+    });
     const usage = billableUsage(response.body, config.mode);
+    if (integrityFailure || ((!failed || usage !== null) && !verified))
+      throw new AiCostError(
+        502,
+        "The served model does not match the approved pricing contract. Its cost remains uncertain.",
+      );
     if (!usage)
       await uncertain(
         (response.body as any)?.usage ? "invalid_usage" : "missing_usage",
@@ -203,24 +270,35 @@ export async function meteredAttempt<T>(
       try {
         const settled = await transition("settle", {
           ...usage,
-          provider_ref: opaqueProviderReference((response.body as any)?.id),
+          ...captured,
+          outcome: failed ? "provider_failure" : "success",
           duration_ms: Math.min(Date.now() - started, 3600000),
         });
-        if (settled?.state !== "settled") throw new Error("Usage not settled");
-      } catch {
-        await uncertain("invalid_usage");
-        throw new AiCostError(
-          503,
-          "Provider usage could not be reconciled; its reservation remains held.",
+        if (settled?.state !== "settled")
+          throw new AiCostError(
+            503,
+            "Provider usage could not be reconciled; its reservation remains held.",
+          );
+        billingSettled = true;
+      } catch (error) {
+        await uncertain(
+          error instanceof AiCostError && error.status === 400
+            ? "invalid_usage"
+            : "counter_failure",
         );
+        throw error;
       }
     }
-    if (!response.ok)
-      throw new AiCostError(502, "The AI provider request failed.", true);
+    if (failed)
+      throw providerFailure(
+        response.body,
+        response.status ?? (response.ok ? 200 : 502),
+        usage !== null && verified,
+      );
     scope.failure = undefined;
     return response.body;
   } catch (error) {
-    if (dispatched)
+    if (dispatched && !billingSettled)
       await uncertain(
         scope.signal.aborted
           ? "cancelled"
@@ -232,18 +310,62 @@ export async function meteredAttempt<T>(
       try {
         await transition("release");
       } catch {
-        /* Reserved, never automatically treated as free. */
+        /* Retain reservation if acknowledgement is unknown. */
       }
     }
-    const safe =
-      error instanceof AiCostError
+    const safe = integrityFailure
+      ? new AiCostError(
+          502,
+          "Provider model integrity could not be verified; its liability remains held.",
+        )
+      : error instanceof AiCostError
         ? error
         : new AiCostError(
             503,
             "AI is temporarily unavailable; uncertain costs remain reserved.",
-            true,
           );
     scope.failure = safe;
     throw safe;
   }
+}
+export function providerFailed(body: unknown, httpOk: boolean): boolean {
+  const b = body as any;
+  return (
+    !httpOk ||
+    Boolean(
+      b &&
+        typeof b === "object" &&
+        ((b.error !== undefined && b.error !== null) ||
+          b.type === "error" ||
+          b.success === false),
+    )
+  );
+}
+function providerFailure(
+  body: unknown,
+  status: number,
+  billingFinal: boolean,
+): AiCostError {
+  const raw = (body as any)?.error?.code;
+  // Closed classification, never propagate vendor messages or credential details.
+  const transient = [
+    "upstream_error",
+    "upstream_timeout",
+    "upstream_capacity",
+    "server_busy",
+  ].includes(raw);
+  const budget =
+    [
+      "rate_limit_exceeded",
+      "concurrency_limit_exceeded",
+      "insufficient_quota",
+      "insufficient_balance",
+    ].includes(raw) || status === 429;
+  const retryable =
+    billingFinal && transient && [200, 502, 503, 504].includes(status);
+  return new AiCostError(
+    budget ? 429 : [401, 402, 403, 503].includes(status) ? 503 : 502,
+    "The AI provider reported an error. Its reliable billable usage was recorded; unknown billing remains held.",
+    retryable,
+  );
 }

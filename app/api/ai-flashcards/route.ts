@@ -1,3 +1,4 @@
+import { AiCostError } from "@/lib/ai-cost-core"
 import { withAiAuthorization } from "@/lib/ai-execution"
 /**
  * Turns a lesson's notes into a flashcard deck.
@@ -145,6 +146,7 @@ async function handlePost(req: Request) {
       try {
         reply = await ask(prompt, jsonMode)
       } catch (error) {
+      if (error instanceof AiCostError && !error.retryable) throw error
         console.error(`ai-flashcards: Groq call failed (jsonMode=${jsonMode}):`, error)
         continue
       }

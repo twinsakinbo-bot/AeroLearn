@@ -37,6 +37,8 @@ jobs:
           }
       - run: npm test
       - run: node tests/ai-provider-direct.mjs
+      - run: node --import tsx tests/qa/provider-regressions.mjs
+      - run: node --import tsx tests/qa/provider-errors.mjs
       - run: npm run test:math-review
       - run: npm run build
       - run: npm run test:http

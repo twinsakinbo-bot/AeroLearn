@@ -1,3 +1,4 @@
+import { readProviderResponse } from "./ai-provider-observation";
 import "server-only";
 import { AiCostError, meteredAttempt } from "./ai-cost-core";
 import { currentAiScope, financeLedger, localAiStub } from "./ai-execution";
@@ -44,24 +45,7 @@ type Completion = {
     finish_reason?: string | null;
   }>;
 };
-async function readResponse(response: Response) {
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("Missing provider response");
-  let bytes = 0;
-  const chunks: Uint8Array[] = [];
-  while (true) {
-    const r = await reader.read();
-    if (r.done) break;
-    bytes += r.value.byteLength;
-    if (bytes > 2097152) {
-      void reader.cancel();
-      throw new Error("Provider response exceeded bound");
-    }
-    chunks.push(r.value);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-}
-export async function chatCompletion(
+async function executeChat(
   options: Options,
   timeoutMs = 60000,
 ): Promise<Completion> {
@@ -104,13 +88,14 @@ export async function chatCompletion(
         images,
         output: max_tokens,
       },
-      async (event) => {
+      async (event, observe) => {
         if (scope.signal.aborted)
           throw new DOMException("Cancelled", "AbortError");
         if (synthetic) {
           // No network transport, no real keys, no model-generated curriculum content.
           const result = {
             id: event,
+            model,
             choices: [
               {
                 message: {
@@ -127,7 +112,16 @@ export async function chatCompletion(
               prompt_tokens_details: { cached_tokens: 0 },
             },
           };
-          return { body: result, ok: true };
+          return readProviderResponse(
+            new Response(JSON.stringify(result), {
+              headers: {
+                "x-coarena-request-id": event,
+                "x-coarena-model": model,
+              },
+            }),
+            model,
+            observe,
+          );
         }
         const response = await fetch(
           `${provider === "coarena" ? COARENA_BASE : AETHER_BASE}/chat/completions`,
@@ -146,11 +140,17 @@ export async function chatCompletion(
             ]),
           },
         );
-        return { body: await readResponse(response), ok: response.ok };
+        return readProviderResponse(response, model, observe);
       },
     );
-    if (!result.choices?.[0]?.message?.content)
-      throw new AiCostError(502, "The AI provider returned no answer.", true);
+    if (!result.choices?.[0]?.message?.content) {
+      const error = new AiCostError(
+        502,
+        "The AI provider returned no usable answer.",
+      );
+      scope.failure = error;
+      throw error;
+    }
     return result;
   };
   const started = Date.now(),
@@ -174,7 +174,7 @@ export async function chatCompletion(
     return request(backupModel, remaining); // Independent authorization, approved price and full reservation.
   }
 }
-export async function transcribeAudio(file: File): Promise<string> {
+async function executeAudio(file: File): Promise<string> {
   const scope = currentAiScope();
   if (synthetic && !localAiStub())
     throw new AiCostError(503, "Synthetic AI is restricted to local staging.");
@@ -200,13 +200,14 @@ export async function transcribeAudio(file: File): Promise<string> {
       images: 0,
       output: 0,
     },
-    async (event) => {
+    async (event, observe) => {
       if (scope.signal.aborted)
         throw new DOMException("Cancelled", "AbortError");
       if (synthetic)
         return {
           body: {
             id: event,
+            model,
             text: "Synthetic audio transcript; software fixture.",
             usage: { input_bytes: file.size },
           },
@@ -225,10 +226,43 @@ export async function transcribeAudio(file: File): Promise<string> {
         cache: "no-store",
         signal: AbortSignal.any([scope.signal, AbortSignal.timeout(60000)]),
       });
-      return { body: await readResponse(response), ok: response.ok };
+      return readProviderResponse(response, model, observe);
     },
   );
-  if (typeof result.text !== "string" || !result.text)
-    throw new AiCostError(502, "The audio provider returned no transcript.");
+  if (typeof result.text !== "string" || !result.text) {
+    const error = new AiCostError(
+      502,
+      "The audio provider returned no transcript.",
+    );
+    scope.failure = error;
+    throw error;
+  }
   return result.text;
+}
+
+/** Keep non-retryable failures intact even when a nested route catches them. */
+async function preserveFailure<T>(action: () => Promise<T>): Promise<T> {
+  const scope = currentAiScope();
+  if (scope.failure && !scope.failure.retryable) throw scope.failure;
+  try {
+    return await action();
+  } catch (error) {
+    const safe =
+      scope.failure && !scope.failure.retryable
+        ? scope.failure
+        : error instanceof AiCostError
+          ? error
+          : new AiCostError(503, "AI provider infrastructure is unavailable.");
+    scope.failure = safe;
+    throw safe;
+  }
+}
+export function chatCompletion(
+  options: Options,
+  timeoutMs = 60000,
+): Promise<Completion> {
+  return preserveFailure(() => executeChat(options, timeoutMs));
+}
+export function transcribeAudio(file: File): Promise<string> {
+  return preserveFailure(() => executeAudio(file));
 }

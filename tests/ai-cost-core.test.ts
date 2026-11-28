@@ -28,6 +28,7 @@ const config = {
 };
 const valid = {
   id: "synthetic-ref",
+  model: "approved",
   choices: [{ message: { content: "PRIVATE_RESPONSE_SENTINEL" } }],
   usage: {
     prompt_tokens: 80,
@@ -44,9 +45,34 @@ function fixture() {
     calls.push({ name, args });
     if (name === "ai_cost_reserve") {
       state = "reserved";
-      return { data: { state, replayed: false }, error: null };
+      return {
+        data: {
+          state,
+          replayed: false,
+          approved_model: "approved",
+          pricing_contract: "exact-model-v1",
+        },
+        error: null,
+      };
     }
     const action = args.p_action;
+    if (action === "observe") {
+      const evidence = args.p_units.model_evidence || {};
+      const proof = Boolean(
+        evidence["body-model"] || evidence["x-coarena-model"],
+      );
+      return {
+        data: {
+          state,
+          model_verified: proof && !args.p_units.model_mismatch,
+          integrity_failure: Boolean(
+            args.p_units.model_mismatch ||
+              (args.p_units.model_complete && !proof),
+          ),
+        },
+        error: null,
+      };
+    }
     if (action === "dispatch") {
       if (state !== "reserved")
         return { data: { dispatch: false, state }, error: null };
@@ -79,10 +105,16 @@ test("every execution reserves, dispatches and settles explicit billable categor
   assert.equal(f.sent, 1);
   assert.deepEqual(
     f.calls.map((c) => c.args.p_action || "reserve"),
-    ["reserve", "dispatch", "settle"],
+    ["reserve", "dispatch", "observe", "settle"],
   );
-  assert.deepEqual(f.calls[2].args.p_units.input, 80);
-  assert.equal(f.calls[2].args.p_units.cached, 10);
+  assert.deepEqual(
+    f.calls.find((c) => c.args.p_action === "settle")!.args.p_units.input,
+    80,
+  );
+  assert.equal(
+    f.calls.find((c) => c.args.p_action === "settle")!.args.p_units.cached,
+    10,
+  );
   assert.equal(
     JSON.stringify(f.calls).includes("PRIVATE_RESPONSE_SENTINEL"),
     false,
@@ -162,7 +194,7 @@ test("missing, partial or unsupported usage is unknown, never zero", async () =>
   ]) {
     const f = fixture();
     await meteredAttempt(scope(), f.ledger, config, async () => ({
-      body: { usage },
+      body: { ...valid, usage },
       ok: true,
     }));
     assert.equal(f.state, "uncertain");
@@ -177,8 +209,9 @@ test("failed provider response with actual billing settles its usage", async () 
   const f = fixture();
   await assert.rejects(
     meteredAttempt(scope(), f.ledger, config, async () => ({
-      body: valid,
+      body: { ...valid, error: { code: "upstream_error" } },
       ok: false,
+      status: 502,
     })),
     (e) => e instanceof AiCostError && e.retryable,
   );

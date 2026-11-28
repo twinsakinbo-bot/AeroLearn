@@ -80,3 +80,7 @@ See [exact engineering evidence](evidence/ai-costs/checks.md), synthetic screens
 Remaining gates: OpenBot/Dan verification of the final head; actual Lenovo/Windows execution; hosted staging remains blocked by the free-project limit; actual provider/model/rate/media contract review and invoice reconciliation; controller/financial retention and operational sign-off; explicit rollout approval. No additional hosted project, upgrade, pause, deletion, provider request or money has been used. Shared trusted assessments and unapproved Mathematics content remain disabled/draft. No P1 work is included.
 
 Existing non-blocking diagnostics are tracked separately: the accepted baseline’s `public_profiles` definer-view and `doc_patch` search-path advisor warnings, four existing low npm advisories, and Actions v4 Node-runtime deprecation annotations. No new finance object appears in the security advisor results; no dependency upgrade is included here.
+
+## Provider-integrity review patch
+
+See [the narrowly scoped provider-integrity patch and preserved independent assertions](p0-d-provider-integrity.md). The revised candidate appends migration thirteen and requires exact served-model proof before settlement. Header-only correlation is retained in the authorized operator view; no substitution is silently priced at the requested model's rate. Model-conflicted liabilities stay held pending a separately reviewed correction workflow.

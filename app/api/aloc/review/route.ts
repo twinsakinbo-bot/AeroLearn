@@ -1,3 +1,4 @@
+import { AiCostError } from "@/lib/ai-cost-core"
 import { withAiAuthorization } from "@/lib/ai-execution"
 import { NextResponse } from "next/server"
 
@@ -42,6 +43,7 @@ async function handlePost(request: Request) {
         parsed = parseAiJson(result.choices[0]?.message?.content || "") as { issues?: unknown } | null
         if (parsed && Array.isArray(parsed.issues)) break
       } catch (error) {
+      if (error instanceof AiCostError && !error.retryable) throw error
         if (!jsonMode) throw error
       }
     }

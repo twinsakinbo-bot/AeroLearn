@@ -105,6 +105,10 @@ export async function verifyAiCostControls({
   assert.equal(events[0].provider, "stub");
   assert.equal(events[0].model, "stub-ok");
   assert.equal(events[0].reserved_micros, "22048");
+  assert.equal(events[0].model_verified,true);
+  assert.equal(events[0].provider_ref,events[0].provider_refs['x-coarena-request-id']);
+  assert.ok(events[0].provider_ref);
+  assert.ok(!JSON.stringify(first.body).includes(events[0].provider_ref),'Learner response must not expose provider correlation');
   // Even if the winner settles immediately, the loser cannot reserve its ceiling.
   await pool.query(
     "update ai_finance.policies set daily_micros=22168 where id=$1",
@@ -195,8 +199,8 @@ export async function verifyAiCostControls({
   );
   const uncertain = crypto.randomUUID();
   ok(await admin.rpc("ai_cost_reserve", { ...args, p_event: uncertain }));
-  const transition = async (id, action, units = {}) =>
-    ok(
+  const transition = async (id, action, units = {}) => {
+    const result = ok(
       await admin.rpc("ai_cost_transition", {
         p_actor: actors.retail.id,
         p_org: null,
@@ -207,6 +211,18 @@ export async function verifyAiCostControls({
         p_units: units,
       }),
     );
+    if (action === "dispatch" && result.dispatch)
+      await admin.rpc("ai_cost_transition", {
+        p_actor: actors.retail.id,
+        p_org: null,
+        p_term: null,
+        p_system: false,
+        p_event: id,
+        p_action: "observe",
+        p_units: { model_evidence: { "body-model": "stub-ok" } },
+      });
+    return result;
+  };
   await transition(uncertain, "dispatch");
   await transition(uncertain, "uncertain", { outcome: "timeout" });
   assert.ok(
@@ -273,6 +289,17 @@ export async function verifyAiCostControls({
       p_term: school.term_id,
       p_system: false,
       p_event: schoolEvent,
+      p_action: "observe",
+      p_units: { model_evidence: { "body-model": "stub-ok" } },
+    }),
+  );
+  ok(
+    await admin.rpc("ai_cost_transition", {
+      p_actor: actors.reportAdminA.id,
+      p_org: school.institution_id,
+      p_term: school.term_id,
+      p_system: false,
+      p_event: schoolEvent,
       p_action: "uncertain",
       p_units: { outcome: "missing_usage" },
     }),
@@ -310,6 +337,7 @@ export async function verifyAiCostControls({
     actors.retail.session.user.email,
   ])
     assert.ok(!JSON.stringify(dashboard.body).includes(forbidden));
+  assert.ok(dashboard.body.events.some(e=>e.provider_refs?.['x-coarena-request-id']===events[0].provider_ref),'Authorized operator alone receives correlation');
   const reconciliation = {
     action: "reconcile",
     event_id: uncertain,

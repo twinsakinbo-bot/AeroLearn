@@ -39,6 +39,10 @@ export type CostEvent = {
   input_units: number | null;
   output_units: number | null;
   cached_units: number | null;
+  provider_ref: string | null;
+  provider_refs: Record<string, string>;
+  model_verified: boolean;
+  integrity_failure: boolean;
   provider: string;
   model: string;
   version: string;

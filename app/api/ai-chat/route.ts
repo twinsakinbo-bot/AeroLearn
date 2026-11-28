@@ -1,3 +1,4 @@
+import { AiCostError } from "@/lib/ai-cost-core"
 import { withAiAuthorization } from "@/lib/ai-execution"
 /**
  * The AI assistant behind the chat bubble, the lesson-page helper and the
@@ -111,6 +112,7 @@ async function handlePost(req: Request) {
         const file = new File([new Uint8Array(audio.bytes)], "audio.webm", { type: "audio/webm" })
         transcribedText = await transcribeAudio(file)
       } catch (error) {
+      if (error instanceof AiCostError && !error.retryable) throw error
         if (error instanceof FetchRefused) {
           return NextResponse.json({ error: error.message }, { status: error.status })
         }
@@ -187,6 +189,7 @@ async function handlePost(req: Request) {
       const reply = grounded.choices[0]?.message?.content || ""
       return answer(referenceQuery(reply) ? UNCERTAIN_REPLY : reply)
     } catch (error) {
+      if (error instanceof AiCostError && !error.retryable) throw error
       console.error("Tutor reference lookup failed:", error)
       return answer(UNCERTAIN_REPLY)
     }

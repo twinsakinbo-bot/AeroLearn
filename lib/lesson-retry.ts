@@ -38,6 +38,7 @@ export async function retryLessonAi<T>(
       await wait(gap);
     }
   }
+  if(lastError instanceof AiCostError)throw lastError;
   const reason =
     lastError instanceof Error ? lastError.message : "AI did not finish";
   const guidance = /\(402\)/.test(reason)
