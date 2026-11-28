@@ -57,6 +57,9 @@ const nextConfig = {
       { source: "/app/:path*", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }] },
       { source: "/admin/:path*", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+      { source: "/schools", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/schools/demo-requests", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/institutional/demo-requests", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
   images: {

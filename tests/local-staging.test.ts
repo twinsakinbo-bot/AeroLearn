@@ -46,6 +46,9 @@ test("local app environment cannot inherit production credentials or Node inject
   assert.equal(env.INSTITUTIONAL_LICENSING_ENABLED, "true");
   assert.equal(env.INSTITUTIONAL_REPORTS_ENABLED, "true");
   assert.equal(env.AI_PROVIDER_MODE, "stub");
+  assert.equal(env.SCHOOL_PARTNERSHIP_PREVIEW_ENABLED, "false");
+  assert.equal(env.SCHOOL_DEMO_MODE, "dry-run");
+  assert.equal("SCHOOL_DEMO_HASH_KEY" in env, false);
   assert.equal(env.INSTITUTIONAL_AI_ENABLED, "false");
   assert.equal(env.AI_COST_REPORTS_ENABLED, "true");
   for (const key of [

@@ -46,6 +46,7 @@ jobs:
       - run: node tests/mock-start-preflight-http.mjs
       - run: node tests/teaching-gates-http.mjs
       - run: node tests/ai-cost-gates-http.mjs
+      - run: node tests/school-demo-gates-http.mjs
 
   desktop:
     runs-on: ubuntu-latest
@@ -100,5 +101,6 @@ jobs:
             docs/evidence/licensing/
             docs/evidence/teaching/
             docs/evidence/ai-costs/
+            docs/evidence/schools/
       - run: npx --yes supabase@3.4.0 stop
         if: always()

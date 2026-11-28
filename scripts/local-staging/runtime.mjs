@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, "../.."),
   runtime = resolve(dir, "runtime")
 process.chdir(root)
 assert.ok(
-  ["integration/p0-a-waec-staging", "security/p0-a-assessment-hardening", "feat/p0-b-institutional-licensing", "feat/p0-c-teacher-dashboard", "feat/p0-d-ai-cost-controls"].includes(
+  ["integration/p0-a-waec-staging", "security/p0-a-assessment-hardening", "feat/p0-b-institutional-licensing", "feat/p0-c-teacher-dashboard", "feat/p0-d-ai-cost-controls", "feat/p1-school-partnership"].includes(
     execFileSync("git", ["branch", "--show-current"], { encoding: "utf8" }).trim(),
   ),
   "Use an authorized local staging branch",
@@ -84,11 +84,30 @@ const cfg = validateStatus(
     ),
   ),
 )
-if (action === "start") {
+if (action === "school-purge") {
+  const pool = new pg.Pool({ connectionString: cfg.DB_URL })
+  try { await pool.query("select public.school_demo_purge()") } finally { await pool.end() }
+  console.log("Expired local demonstration requests purged; no delivery performed.")
+} else if (action === "start" || action === "schools") {
+  const env = safeEnvironment(process.env, cfg)
+  if (action === "schools") {
+    const pool = new pg.Pool({ connectionString: cfg.DB_URL })
+    try { await pool.query("update school_partnership.controls set enabled=true") } finally { await pool.end() }
+    const keyFile = resolve(dir, "school-demo-hash.key")
+    if (!existsSync(keyFile)) {
+      const { randomBytes } = await import("node:crypto")
+      writeFileSync(keyFile, randomBytes(32).toString("hex"), { mode: 0o600, flag: "wx" })
+    }
+    env.SCHOOL_PARTNERSHIP_PREVIEW_ENABLED = "true"
+    env.SCHOOL_DEMO_MODE = "dry-run"
+    env.SCHOOL_DEMO_HASH_KEY = readFileSync(keyFile, "utf8").trim()
+    assert.ok(/^[0-9a-f]{64}$/.test(env.SCHOOL_DEMO_HASH_KEY), "Invalid dedicated local preview key; no value is logged")
+    console.log("Synthetic schools preview: " + site + "/schools; private operator queue: /app/institutional/partnership. No email or booking.")
+  }
   const child = spawn(
     process.execPath,
     ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "4323"],
-    { stdio: "inherit", env: safeEnvironment(process.env, cfg) },
+    { stdio: "inherit", env },
   )
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal))
   child.on("exit", (code) => process.exit(code || 0))

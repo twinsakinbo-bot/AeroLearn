@@ -45,5 +45,7 @@ export function safeEnvironment(parent, cfg) {
     AI_PROVIDER_MODE: "stub",
     MOCK_DRAFT_REVIEW_ENABLED: "false",
     VERCEL_ENV: "preview",
+    SCHOOL_PARTNERSHIP_PREVIEW_ENABLED: "false",
+    SCHOOL_DEMO_MODE: "dry-run",
   }
 }
