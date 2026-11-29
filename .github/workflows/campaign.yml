@@ -1,0 +1,43 @@
+name: Independent P2-C synthetic product acceptance
+on:
+  push:
+    branches:
+      - qa/independent-p2c-b6b6f54
+permissions:
+  contents: read
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b6b6f542592b8cf08ee03059ba2dd5ddf86290e4
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin and prepare local-only candidate
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = 'b6b6f542592b8cf08ee03059ba2dd5ddf86290e4'
+          printf 'app=%s qa=%s\n' "$(git rev-parse HEAD)" "$(git -C .. rev-parse HEAD)"
+          test ! -e supabase/.temp/project-ref
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Start disposable local Supabase
+        working-directory: candidate
+        run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Run reviewed synthetic browser API suite with independent checks
+        working-directory: candidate
+        run: |
+          cp ../independent-campaign.mjs ./tests/e2e/independent-campaign.mjs
+          xvfb-run -a node tests/e2e/independent-campaign.mjs
+      - name: Stop disposable local database
+        if: always()
+        working-directory: candidate
+        run: npx --yes supabase@3.4.0 stop

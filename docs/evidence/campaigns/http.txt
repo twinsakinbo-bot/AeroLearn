@@ -1,8 +1,0 @@
-
-> aerolearn@1.0.2 test:http
-> node tests/http-security-check.mjs
-
-4 disabled campaign checks passed before Auth.
-8 disabled checkout checks passed before Auth.
-106 missing/invalid-token HTTP authorization checks passed.
-4 disabled retail preview checks passed before Auth.
