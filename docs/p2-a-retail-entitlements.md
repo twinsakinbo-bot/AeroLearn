@@ -76,7 +76,8 @@ real-Supabase retail suite. It signs fresh synthetic accounts into real GoTrue,
 uses bearer-authenticated application requests and PostgREST RLS, submits and
 reads saved learning work, approves synthetic pending receipts through the
 authenticated administrator route, and redeems synthetic valid codes. It checks
-active/expired/missing-expiry historical passes, identity isolation, disabled
+active/expired/missing-expiry historical passes, purchased expiry and renewals,
+identity isolation, disabled
 controls, outages, permanent rights and an observed profile-lock enrollment race.
 Evidence is emitted to `docs/evidence/retail/trust-pass-lifecycle.json`. Existing
 acceptance documents and original assertions remain unchanged; no real receipt,

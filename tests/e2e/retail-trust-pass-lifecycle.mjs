@@ -45,7 +45,11 @@ export async function verifyTrustPassLifecycle({ cfg, pool, base, check, stopApp
     return r.body.context;
   }
   const start = (a, mode = "revision", requestId = crypto.randomUUID()) => request(a, "/api/retail-learning", { exam: "WAEC", subjects: ["Accounting"], mode, requestId });
-  const saved = (a, id) => request(a, `/api/retail-learning?attempt=${id}`);
+  async function saved(a, id) {
+    const r = await request(a, `/api/retail-learning?attempt=${id}`);
+    assert.equal(r.status, 200);
+    return r.body.attempt;
+  }
   async function learn(a) {
     const s = await start(a);
     assert.equal(s.status, 200);
@@ -175,6 +179,31 @@ export async function verifyTrustPassLifecycle({ cfg, pool, base, check, stopApp
         assert.deepEqual(await profile(permanent), before);
         assert.equal((await q("select status from public.licence_codes where id=$1", [licence.hash])).rows[0].status, "available");
       }
+    });
+    await verify("Trust Pass lifecycle: purchased expiry and renewals retain history, consumed allowances and prior approved receipts", async () => {
+      const history = await saved(existing, existingWork.attempt.id), before = await context(existing);
+      await expire(existing); // Simulate time passage only on this synthetic fixture.
+      const basic = await context(existing);
+      assert.equal(basic.entitlement.tier, "basic"); assert.equal(basic.entitlement.grandfathered, false);
+      assert.equal(basic.questionsUsed, before.questionsUsed); assert.equal(basic.mocksUsed, before.mocksUsed);
+      assert.deepEqual(await saved(existing, existingWork.attempt.id), history);
+      assert.equal((await start(existing, "revision", existingWork.attempt.id)).status, 200);
+      assert.equal((await start(existing, "full")).status, 429, "Expiry does not restore an already-used weekly mock");
+      const renewal = await code("annual");
+      assert.equal((await request(existing, "/api/licences/redeem", { code: renewal.text })).status, 200);
+      const renewed = await context(existing);
+      assert.equal(renewed.entitlement.planId, "annual"); assert.equal(renewed.entitlement.grandfathered, true);
+      assert.equal(renewed.questionsUsed, before.questionsUsed); assert.equal(renewed.mocksUsed, before.mocksUsed);
+      assert.deepEqual(await saved(existing, existingWork.attempt.id), history);
+      const paid = await profile(newcomer), c = await context(newcomer), priorReceipt = await receipt(newcomer, newcomerReceipt);
+      const nextReceipt = await pending(newcomer);
+      const approval = await request(operator, "/api/admin/subscriptions", { action: "approve", userId: newcomer.id, requestId: nextReceipt });
+      assert.equal(approval.status, 200);
+      assert.ok(Date.parse(approval.body.expiresAt) >= paid.data.proExpiresAt.__ts.s * 1000 + 29 * 86400000, "A paid renewal extends remaining purchased time");
+      assert.deepEqual(await receipt(newcomer, newcomerReceipt), priorReceipt, "Original approved receipt remains immutable");
+      assert.equal((await context(newcomer)).questionsUsed, c.questionsUsed);
+      assert.equal((await context(newcomer)).mocksUsed, c.mocksUsed);
+      assert.deepEqual(await saved(newcomer, basicWork.attempt.id), basicWork.saved);
     });
     await verify("Trust Pass lifecycle: enrollment racing issuance is observed at a real profile-lock barrier", async () => {
       for (const reenable of [false, true]) {
