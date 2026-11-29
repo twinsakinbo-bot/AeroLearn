@@ -1,7 +1,0 @@
-106 missing/invalid-token HTTP authorization checks passed.
-4 disabled retail preview checks passed before Auth.
-16 local production HTTP safeguard checks passed; no real accounts, provider calls or email.
-12 mock-start preflight cases passed: both flags, malformed/mismatched/orphan context, school draft denial, absent/denied live entitlement before bank, and legitimate school/retail bank-load controls.
-Eight production-mode teaching gates passed: each switch disables API and pages without backend calls; streamed notFound semantics checked.
-Three production-mode AI finance reporting gates passed; no keys or provider execution.
-Four production-build partnership gates passed: preview off, missing mode, forbidden live mode and production-host override. Public/private routes and pages disabled; zero backend or external delivery calls.
