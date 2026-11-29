@@ -1,5 +1,7 @@
 "use client"
 
+import { CampaignAccountSummary } from "@/components/campaigns/account-summary"
+
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -242,7 +244,7 @@ function blankProfile(email: string | null, displayName: string) {
   }
 }
 
-export default function AppShell({ children,retailPreview=false }: { children: React.ReactNode;retailPreview?:boolean }) {
+export default function AppShell({ children,retailPreview=false,campaignsPreview=false }: { children: React.ReactNode;retailPreview?:boolean;campaignsPreview?:boolean }) {
   const router = useRouter()
   const pathname = usePathname()
   const [retailAccess,setRetailAccess]=useState<RetailContext["entitlement"]|null>(null)
@@ -658,6 +660,7 @@ export default function AppShell({ children,retailPreview=false }: { children: R
 
                 <div className="my-1.5 h-px bg-hairline" aria-hidden="true" />
 
+                {campaignsPreview && <Link href="/app/promotions" role="menuitem" className={MENU_ROW}>Promotional access</Link>}
                 <Link href="/app/profile" role="menuitem" className={MENU_ROW}>
                   <UserCircle size={17} strokeWidth={2} aria-hidden="true" />
                   My profile
@@ -690,6 +693,7 @@ export default function AppShell({ children,retailPreview=false }: { children: R
         </header>
 
         <div className="mx-auto w-full max-w-content flex-1 p-4 pb-24 sm:p-6 md:pb-8 lg:p-8">
+          {campaignsPreview && pathname === "/app/profile" && <CampaignAccountSummary/>}
           {children}
         </div>
       </main>
