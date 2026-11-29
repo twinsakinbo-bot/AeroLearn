@@ -24,6 +24,7 @@ for migration in supabase/migrations/*.sql; do run_sql "$migration"; done
 for test_file in tests/security-policies.sql tests/security-access.sql tests/payment-approval.sql tests/licence-redemption.sql tests/shared-rate-limit.sql tests/institutional-security.sql tests/mock-exam-sessions.sql tests/targeted-hardening.sql tests/profile-integrity.sql tests/institutional-licensing.sql tests/institutional-payment-integrity.sql tests/teacher-report-security.sql tests/teacher-report-reconciliation.sql tests/ai-cost-security.sql tests/provider-integrity.sql tests/school-demo-security.sql tests/retail-entitlements.sql; do
   run_sql "$test_file"
 done
+run_sql tests/retail-entitlement-provenance.sql
 bash tests/institutional-concurrency.sh "$test_container"
 bash tests/invitation-rate-concurrency.sh "$test_container"
 node tests/profile-concurrency.mjs "$test_container"

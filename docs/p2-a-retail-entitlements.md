@@ -50,6 +50,26 @@ The account layout passes the server preview decision to the retained client she
 
 ## Migration and local verification
 
+Defensive follow-up migration `20261129023228_distinguish_temporary_retail_access.sql`
+corrects the legacy purchased-access exemption. A profile with both
+`subscription=pro` and a nonempty `trustPassRequestId` is a temporary, unverified
+Trust Pass, not an uncapped purchased grant. In the enrolled retail preview it
+uses Basic allowances unless an independent valid core grant applies. The
+original Trust Pass endpoint and behavior outside preview are unchanged.
+Unmarked legacy Pro, permanent/Lifetime access and all valid purchased plan IDs
+retain their original rights. A historical request marker on a purchased plan
+(for example after code redemption) does not remove those rights. Pending
+receipts still require the existing authorized approval operation.
+
+The replacement function only reads profiles; it does not modify grants,
+receipts, history, delivered item IDs, balances or daily/weekly counters. Even
+when prior usage exceeds Basic limits, it remains recorded, and eligible saved
+attempts and verified completed lessons remain accessible. The SQL runner adds
+`tests/retail-entitlement-provenance.sql`: 396 isolated synthetic plan/marker/
+expiry combinations plus actual broker/RLS, pending approval and prepaid-code
+transitions, history and allowance preservation. All fixture changes roll back.
+Existing acceptance criteria and their assertions remain unchanged.
+
 Migration 15: `20261128234108_retail_entitlements_preview.sql`, after all accepted P0/P1 migrations. No existing migration is edited. It adds private catalog/controls/grants/counters/delivery/curation tables, restrictive preview policies and service bridges. It retains the accepted start function as an internal implementation, denies direct service/client legacy bypass for preview retail, and preserves the institutional bridge's live entitlement validation.
 
 Use disposable local Supabase only. Never link a hosted project or load a production `.env`. Existing Docker/Node/Supabase prerequisites apply. `supabase --help` / `supabase db reset --help` must be consulted for the installed version: CLI 3.4 defaults reset to local; **never supply `--remote`**. A local reset deletes local fixture data and is not a routine startup command.
