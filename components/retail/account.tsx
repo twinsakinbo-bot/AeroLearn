@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { auth, onAuthStateChanged } from "@/lib/auth";
 import { expiryText, type RetailContext } from "@/lib/retail/contracts";
+import { identityReadScope } from "@/lib/retail/read-scope";
 type SavedActivity = {
   id: string;
   exam: string;
@@ -23,9 +24,16 @@ export function RetailAccount({ history = false }: { history?: boolean }) {
     [version, setVersion] = useState(0);
   useEffect(() => {
     let live = true;
+    const scope = identityReadScope();
     const off = onAuthStateChanged(auth, async (user) => {
+      const read = scope.begin(user?.uid ?? null);
+      if (read.changed) {
+        setData(null);
+        setError("");
+        setLoading(true);
+      }
       if (!user) {
-        if (live) {
+        if (live && read.current()) {
           setLoading(false);
           setError("Sign in to see your learning allowances.");
         }
@@ -42,21 +50,22 @@ export function RetailAccount({ history = false }: { history?: boolean }) {
             body.error ||
               "This account is not enrolled in the synthetic retail preview. Existing learning access remains unchanged.",
           );
-        if (live) {
+        if (live && read.current()) {
           setData(body);
           setError("");
         }
       } catch (e) {
-        if (live)
+        if (live && read.current())
           setError(
             e instanceof Error ? e.message : "Could not load allowances.",
           );
       } finally {
-        if (live) setLoading(false);
+        if (live && read.current()) setLoading(false);
       }
     });
     return () => {
       live = false;
+      scope.cancel();
       off();
     };
   }, [version]);

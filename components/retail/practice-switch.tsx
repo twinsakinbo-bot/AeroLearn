@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { auth, onAuthStateChanged } from "@/lib/auth";
 import LegacyPractice from "./legacy-practice";
 import MockLearning from "./mock-learning";
+import { identityReadScope } from "@/lib/retail/read-scope";
 /** Explicit non-enrollment retains the accepted retail practice experience.
  * A counter/authorization error never falls through into another delivery path.
  */
@@ -12,7 +13,13 @@ export function PracticePreviewSwitch() {
     [version, setVersion] = useState(0);
   useEffect(() => {
     let live = true;
+    const scope = identityReadScope();
     const off = onAuthStateChanged(auth, async (user) => {
+      const read = scope.begin(user?.uid ?? null);
+      if (read.changed) {
+        setEnabled(null);
+        setError("");
+      }
       if (!user) return;
       try {
         const response = await fetch("/api/retail-learning?summary=true", {
@@ -24,12 +31,12 @@ export function PracticePreviewSwitch() {
           throw Error(body.error || "Practice access unavailable.");
         if (body.enabled !== false && body.context?.enabled !== true)
           throw Error("Practice access could not be verified.");
-        if (live)
+        if (live && read.current())
           setEnabled(
             body.enabled === false ? false : body.context?.enabled === true,
           );
       } catch (e) {
-        if (live)
+        if (live && read.current())
           setError(
             e instanceof Error ? e.message : "Practice access unavailable.",
           );
@@ -37,6 +44,7 @@ export function PracticePreviewSwitch() {
     });
     return () => {
       live = false;
+      scope.cancel();
       off();
     };
   }, [version]);

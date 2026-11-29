@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { auth, onAuthStateChanged } from "@/lib/auth";
 import { RetailAccount } from "./account";
+import { identityReadScope } from "@/lib/retail/read-scope";
 export function RetailPathways() {
   const [boards, setBoards] = useState<
       {
@@ -18,7 +19,14 @@ export function RetailPathways() {
     [loading, setLoading] = useState(true);
   useEffect(() => {
     let live = true;
+    const scope = identityReadScope();
     const off = onAuthStateChanged(auth, async (user) => {
+      const read = scope.begin(user?.uid ?? null);
+      if (read.changed) {
+        setBoards([]);
+        setError("");
+        setLoading(true);
+      }
       if (!user) return;
       try {
         const headers = { Authorization: `Bearer ${await user.getIdToken()}` };
@@ -42,16 +50,17 @@ export function RetailPathways() {
             return { exam, subjects: (await res.json()).subjects };
           }),
         );
-        if (live) setBoards(rows);
+        if (live && read.current()) setBoards(rows);
       } catch (e) {
-        if (live)
+        if (live && read.current())
           setError(e instanceof Error ? e.message : "Pathways unavailable.");
       } finally {
-        if (live) setLoading(false);
+        if (live && read.current()) setLoading(false);
       }
     });
     return () => {
       live = false;
+      scope.cancel();
       off();
     };
   }, []);

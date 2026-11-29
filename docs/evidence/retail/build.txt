@@ -10,7 +10,7 @@
  ✓ (pwa) Found a custom worker implementation at /workspace/AeroLearn-retail/worker/index.js.
  ✓ (pwa) Building the custom worker to /workspace/AeroLearn-retail/public/worker-5654a1ccdba19138.js...
  ○ (pwa) Custom runtimeCaching array found, using it instead of the default one.
- ✓ Compiled successfully in 23.0s
+ ✓ Compiled successfully in 14.2s
    Linting and checking validity of types ...
    Collecting page data ...
    Generating static pages (0/81) ...
@@ -109,17 +109,17 @@ Route (app)                                     Size  First Load JS
 ├ ƒ /app/learn                               6.65 kB         175 kB
 ├ ƒ /app/learn/[id]                          9.76 kB         305 kB
 ├ ƒ /app/messages                            13.8 kB         224 kB
-├ ƒ /app/mock-exams                            188 B         185 kB
+├ ƒ /app/mock-exams                            188 B         186 kB
 ├ ƒ /app/notes                               6.86 kB         299 kB
-├ ƒ /app/pathways                            5.77 kB         158 kB
-├ ƒ /app/practice                            4.95 kB         190 kB
+├ ƒ /app/pathways                            5.97 kB         159 kB
+├ ƒ /app/practice                            5.02 kB         190 kB
 ├ ƒ /app/profile                             11.5 kB         180 kB
 ├ ƒ /app/progress                            7.92 kB         177 kB
 ├ ƒ /app/referral                            3.06 kB         108 kB
 ├ ƒ /app/settings                            5.63 kB         174 kB
 ├ ƒ /app/store                               8.21 kB         174 kB
 ├ ƒ /app/timetable                           6.45 kB         172 kB
-├ ƒ /app/upgrade                             9.87 kB         182 kB
+├ ƒ /app/upgrade                               10 kB         182 kB
 ├ ƒ /app/weak-topics                         6.22 kB         172 kB
 ├ ○ /auth/action                             7.38 kB         175 kB
 ├ ƒ /auth/callback                             279 B         105 kB

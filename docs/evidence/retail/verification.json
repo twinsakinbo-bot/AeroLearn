@@ -1,5 +1,5 @@
 {
-  "unitTests": 109,
+  "unitTests": 112,
   "unitFailures": 0,
   "databaseMigrations": 15,
   "sqlSuites": 17,
@@ -13,5 +13,6 @@
   "independentAcceptance": "Pending on the new draft PR; engineering tests do not claim independent acceptance.",
   "scope": "Local synthetic accounts/content/prices only; no production, deployment, payment, provider execution or outreach.",
   "comparisonMatrix": "Public /pricing only; app /app/upgrade renders five cards and no comparison matrix.",
-  "mathDraft": "Unchanged, pending qualified teacher approval."
+  "mathDraft": "Unchanged, pending qualified teacher approval.",
+  "privateReadRegressionFixtures": 3
 }

@@ -43,7 +43,7 @@ Use fresh disposable local Supabase, real GoTrue/PostgREST/RLS, synthetic identi
 | R35 | Card selection states explicitly preview-only; no checkout, bank details, receipt, order/payment mutation, early activation or fake success. |
 | R36 | JAMB/WAEC/NECO pathways link actual approved availability and saved worked review; missing content honest; no separate exam-season checkout or unsupported coverage claim. |
 | R37 | Synthetic performance evidence exercises 200 items plus three maximum four-subject full starts (480 mock items), records bytes/latency and explicit cost assumptions/exclusions. No live provider execution; release capacity/profitability approval remains separate. |
-| R38 | Control/account revocation blocks subsequent requests immediately; no private cache of results/counters. Financial telemetry contains no learning content/contact/code. |
+| R38 | Control/account revocation blocks subsequent requests immediately; no private cache of results/counters. Delayed responses from a previous identity cannot replace current history; same-identity token refresh preserves active practice. Financial telemetry contains no learning content/contact/code. |
 | R39 | Full CI green on exact head; new SQL/concurrency/optimized real-Supabase browser tests pass alongside every accepted regression and P1 supplemental test. |
 | R40 | Safe rollback disables both server and private controls while retaining counters, grants, attempts/history and financial records; no destructive down migration. No production/deployment/main merge/spending/outreach. |
 

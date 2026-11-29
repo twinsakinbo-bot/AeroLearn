@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils"
 import { isProUser } from "@/lib/subscription"
 import { planName } from "@/lib/plans"
 import type {RetailContext} from "@/lib/retail/contracts"
+import {identityReadScope} from "@/lib/retail/read-scope"
 
 /**
  * Chrome for every signed-in page: sidebar, mobile drawer, tab bar, the
@@ -249,11 +250,14 @@ export default function AppShell({ children,retailPreview=false }: { children: R
   useEffect(()=>{
     if(!retailPreview)return
     let live=true
+    const scope=identityReadScope()
     const off=onAuthStateChanged(auth,async current=>{
+      const read=scope.begin(current?.uid??null)
+      if(read.changed){setRetailAccess(null);setRetailError(false)}
       if(!current)return
-      try{const res=await fetch("/api/retail-learning?summary=true",{cache:"no-store",headers:{Authorization:`Bearer ${await current.getIdToken()}`}});const body=await res.json();if(!res.ok)throw Error("Access unavailable");if(live){setRetailAccess(body.context?.entitlement||null);setRetailError(false)}}catch{if(live)setRetailError(true)}
+      try{const res=await fetch("/api/retail-learning?summary=true",{cache:"no-store",headers:{Authorization:`Bearer ${await current.getIdToken()}`}});const body=await res.json();if(!res.ok)throw Error("Access unavailable");if(live&&read.current()){setRetailAccess(body.context?.entitlement||null);setRetailError(false)}}catch{if(live&&read.current())setRetailError(true)}
     })
-    return()=>{live=false;off()}
+    return()=>{live=false;scope.cancel();off()}
   },[retailPreview,pathname])
   const { theme, toggleTheme } = useTheme()
 

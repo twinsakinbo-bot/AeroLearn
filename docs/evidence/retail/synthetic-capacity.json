@@ -3,16 +3,16 @@
   "newBankItems": 200,
   "fullMockStarts": 3,
   "fullMockItems": 480,
-  "fullMockDeliveryBytes": 113455,
-  "combinedDailyDeliveryBytes": 168043,
+  "fullMockDeliveryBytes": 113457,
+  "combinedDailyDeliveryBytes": 168045,
   "bankDeliveryBytes": 54588,
   "sequentialStartMilliseconds": {
-    "p50": 14.372239999996964,
-    "max": 292.61659200000577
+    "p50": 15.716978999997082,
+    "max": 27.74845500000083
   },
   "monthlyBankBytesAtCeiling": 1637640,
   "syntheticEgressPriceNairaPerGiB": 1000,
-  "syntheticMonthlyEgressNaira": 4.695067182183266,
+  "syntheticMonthlyEgressNaira": 4.695123061537743,
   "excludes": [
     "database/storage/CPU costs",
     "support",
