@@ -1,0 +1,18 @@
+Institutional security: isolation, roles, invites, revocation, withdrawal, deletion, privacy, flags and retail checks passed.
+Mock sessions: snapshot, scoring, blanks, idempotency, atomic progress, weekly allowance, draft exclusion and result RLS passed.
+Targeted security: private keys, RPC guards, deadlines, grace, reports, invite quotas, rewards and retention passed.
+Profile integrity: canonical versions, CAS rejection, metadata guards, atomic login, verified practice and explicit timezone passed.
+Institutional payment canonicalization, global uniqueness, cancelled-term reservation, immutable reconciliation and distinct payments passed.
+Teacher reporting commands, immutable grading, withdrawn denominators, scoped live authorization and no contact/answer leakage passed.
+Independent reconciliation passed: 4 enrolled, 3 current, 1 withdrawn, 3 activated, 2 active, 1 both, 2 exactly-one, 14/20 formative; WAT boundaries and 55-row pagination reconcile.
+AI finance security: approved pricing, full reservation, atomic dispatch, exact idempotent usage, uncertainty, cancellation, live approval, tenant/learner denial, private telemetry and missing counters passed.
+Provider integrity passed: header/body correlation retained across duplicate settle/uncertain/reconcile, operator-only view, exact-model proof, mismatch pause/revocation and no requested-price reconciliation or fabricated legacy verification.
+School partnership security passed: default-off, server-only fixed quotas, WAT windows, idempotency, bounded operator review, immediate revocation, deletion/tombstones and retention. Dry-run only.
+Retail preview: catalog, 20/21 and 200/201, mock quotas, idempotency, expiry, verified history, legacy rights, RLS/direct-RPC closure, lesson reward bypass, WAT and school isolation passed.
+Deterministic profile barriers passed: stale CAS rejected; merge preserved purchase; login/quest/challenge retries deduplicated; licence terms stacked; balances and inventory retained.
+Institutional licensing: 9 deterministic row-lock barriers passed (last seat, batch retry, competing claim, claim retry, revocation, code expiry, activation, term expiry, issuance quota); retail balances and lifetime access preserved.
+Teacher activity concurrency: four explicit barriers passed: start retry, immutable first submit, learner revocation, shared report snapshot versus teacher removal. Retail balances unchanged.
+AI finance concurrency: seven explicit row-lock barriers passed; last funds, event replay, once-only cached settlement, live school revocation, cross-term school/account caps, operator revocation, duplicate correlation/settlement; fallback liability held and original-WAT-day late settlement reconciled. No provider network calls.
+School demonstration concurrency: five explicit lock barriers passed: network, mailbox and global last-slot quotas, idempotent retry and live operator revocation. No delivery or external requests.
+Retail concurrency: six deterministic lock barriers passed: last Basic question, weekly mock, last Pro daily mock, identical lost-response retry, grant expiry and live preview revocation. No overspending, duplicate starts or quota reset.
+Database migration and access checks passed.

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
 import { getAdminDb } from "@/lib/db-admin"
 import { isProUser } from "@/lib/plan-access"
+import { retailPreviewEnabled } from "@/lib/retail/contracts"
 import {
   bankAvailability,
   canonicalExam,
@@ -60,6 +61,16 @@ export async function GET(request: Request) {
     const exam = canonicalExam(new URL(request.url).searchParams.get("exam") || "WAEC")
     if (!["WAEC", "JAMB", "NECO"].includes(exam))
       return reply({ error: "Choose a supported exam board." }, 400)
+    if(retailPreviewEnabled()){
+      const db=getSupabaseAdmin()
+      const context=await db.rpc("retail_context",{p_uid:gate.uid})
+      if(context.error)throw Error("Counter unavailable")
+      if(context.data?.enabled){
+        const available=await db.rpc("retail_availability",{p_uid:gate.uid,p_exam:exam})
+        if(available.error)throw Error("Bank unavailable")
+        return reply({exam,subjects:available.data,draftReviewAvailable:false})
+      }
+    }
     return reply({
       exam,
       subjects: bankAvailability(await bank(gate.client, exam)),
@@ -167,6 +178,15 @@ export async function POST(request: Request) {
         return reply({ error: 'Your school revision entitlement is unavailable. Refresh school access.' }, 403)
     }
     const subjects = [...new Set((body.subjects as string[]).map(canonicalSubject))]
+    if(!school && mode!=="draft_review" && retailPreviewEnabled()){
+      const db=getSupabaseAdmin(),context=await db.rpc("retail_context",{p_uid:gate.uid})
+      if(context.error)throw Error("Counter unavailable")
+      if(context.data?.enabled){
+        const{data,error}=await db.rpc("start_retail_attempt",{p_uid:gate.uid,p_request_id:body.requestId,p_exam:exam,p_subjects:subjects,p_mode:mode})
+        if(error)return reply({error:error.code==="54000"?"Your WAT new-question or full-mock allowance is used. Saved review and eligible resumes remain available.":error.code==="P0002"?"No approved questions are available. No allowance was used.":"This retail activity could not start. Retry without changing the request identity."},error.code==="54000"?429:error.code==="P0002"?409:error.code==="42501"?403:503)
+        return reply({...data,mode,exam,subjects,questions:(data.questions as MockQuestion[]).map(publicMockQuestion),label:null})
+      }
+    }
     let questions: MockQuestion[]
     if (mode === "draft_review") {
       if (!(await draftAllowed(gate.uid))) return reply({ error: "Draft review is unavailable." }, 403)

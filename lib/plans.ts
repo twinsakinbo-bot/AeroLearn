@@ -1,5 +1,8 @@
 /**
- * The single source of truth for what can be sold and what it unlocks.
+ * Legacy plan/activation registry. Retained unchanged for purchased grants,
+ * pending approvals, licence codes and the existing checkout outside preview.
+ * The unreleased P2-A catalog and core learning rules are server-owned in
+ * retail_private.catalog; it does not issue payments or replace these IDs.
  *
  * This file exists because the list of paid plans used to be written out three
  * times — `isProUser` in lib/subscription.ts, `PRO_PLANS` in

@@ -1,0 +1,17 @@
+{
+  "unitTests": 109,
+  "unitFailures": 0,
+  "databaseMigrations": 15,
+  "sqlSuites": 17,
+  "additionalRetailLockBarriers": 6,
+  "retailRealBrowserChecks": 20,
+  "p1SupplementalBrowserStates": 48,
+  "independentP1Configurations": 4,
+  "originalHttpAuthChecks": 106,
+  "additionalClosedRetailHttpChecks": 4,
+  "baseline": "be8935542c6acf453ed7043f3f290568814a461e",
+  "independentAcceptance": "Pending on the new draft PR; engineering tests do not claim independent acceptance.",
+  "scope": "Local synthetic accounts/content/prices only; no production, deployment, payment, provider execution or outreach.",
+  "comparisonMatrix": "Public /pricing only; app /app/upgrade renders five cards and no comparison matrix.",
+  "mathDraft": "Unchanged, pending qualified teacher approval."
+}
