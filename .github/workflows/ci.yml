@@ -105,6 +105,7 @@ jobs:
       - run: npm run test:integration:real
       - run: node tests/e2e/retail-entitlements.mjs
       - run: node tests/e2e/checkout.mjs
+      - run: npm run test:campaigns:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -117,5 +118,6 @@ jobs:
             docs/evidence/schools/
             docs/evidence/retail/
             docs/evidence/checkout/
+            docs/evidence/campaigns/
       - run: npx --yes supabase@3.4.0 stop
         if: always()

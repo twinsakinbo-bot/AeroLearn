@@ -32,7 +32,8 @@
       "feat/p0-d-ai-cost-controls": false,
       "feat/p1-school-partnership": false,
       "feat/p2-a-retail-entitlements": false,
-      "feat/p2-b-secure-checkout": false
+      "feat/p2-b-secure-checkout": false,
+      "feat/p2-c-promotional-campaigns": false
     }
   }
 }

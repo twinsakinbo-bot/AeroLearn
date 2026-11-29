@@ -22,6 +22,7 @@ try {
   let checks = 0
   let retailGateChecks = 0
   let checkoutGateChecks = 0
+  let campaignGateChecks = 0
   const failures = []
   for (const file of files.filter(file => file.endsWith('route.ts'))) {
     const source = await readFile(`app/api/${file}`, 'utf8')
@@ -47,6 +48,9 @@ try {
         } else if (path.startsWith('/api/checkout')) {
           if(response.status!==404) failures.push(`${method} ${path}: disabled checkout must return 404`)
           checkoutGateChecks++
+        } else if (path === '/api/campaigns') {
+          if(response.status!==404) failures.push(`${method} ${path}: disabled campaigns must return 404`)
+          campaignGateChecks++
         } else {
           if (![401, 403].includes(response.status)) failures.push(`${method} ${path} (${token ? 'invalid' : 'missing'} token): ${response.status}`)
           checks++
@@ -58,6 +62,8 @@ try {
   assert.ok(checks >= 80, 'Route discovery missed protected endpoints')
   assert.equal(retailGateChecks,4,'Discover both P2 methods with missing and invalid tokens')
   assert.equal(checkoutGateChecks,8,'Discover both checkout methods and both receipt methods with missing and invalid tokens')
+  assert.equal(campaignGateChecks,4,'Discover both campaign methods with missing and invalid tokens')
+  console.log(`${campaignGateChecks} disabled campaign checks passed before Auth.`)
   console.log(`${checkoutGateChecks} disabled checkout checks passed before Auth.`)
   console.log(`${checks} missing/invalid-token HTTP authorization checks passed.`)
   console.log(`${retailGateChecks} disabled retail preview checks passed before Auth.`)
