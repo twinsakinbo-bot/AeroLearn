@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
 import { getAdminDb } from "@/lib/db-admin"
-import { isProUser } from "@/lib/plan-access"
+import { isServerProUser } from "@/lib/server-plan-access"
 import { retailPreviewEnabled } from "@/lib/retail/contracts"
 import {
   bankAvailability,
@@ -214,7 +214,7 @@ export async function POST(request: Request) {
       p_subjects: subjects,
       p_mode: mode,
       p_questions: questions,
-      ...(school ? { p_institution_id: school } : { p_pro: isProUser(profile.data()) }),
+      ...(school ? { p_institution_id: school } : { p_pro: await isServerProUser(gate.uid, profile.data()) }),
       p_request_id: body.requestId,
     })
     if (error)

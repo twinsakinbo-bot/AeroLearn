@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "@playwright/test";
 import pg from "pg";
+import { verifyTrustPassLifecycle } from "./retail-trust-pass-lifecycle.mjs";
 assert.ok(!existsSync("supabase/.temp/project-ref"), "No hosted project link");
 const cfg = JSON.parse(
   execFileSync("npx", ["--yes", "supabase@3.4.0", "status", "-o", "json"], {
@@ -849,6 +850,7 @@ try {
       await c.close();
     },
   );
+  await verifyTrustPassLifecycle({ cfg, pool, base, check, stopApp, startApp });
   await check(
     "no external execution, contacts, payments or draft content publication",
     async () => {

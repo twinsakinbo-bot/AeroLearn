@@ -2,7 +2,7 @@ import "server-only"
 
 import { NextResponse } from "next/server"
 import { getAdminDb } from "@/lib/db-admin"
-import { isProUser } from "@/lib/plan-access"
+import { isServerProUser } from "@/lib/server-plan-access"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 type Bucket = "practice" | "flashcards"
@@ -11,7 +11,7 @@ type Bucket = "practice" | "flashcards"
 export async function freeGenerationGate(uid: string, bucket: Bucket, consume = false): Promise<NextResponse | null> {
   try {
     const profile = await getAdminDb().collection("users").doc(uid).get()
-    if (isProUser(profile.data())) return null
+    if (await isServerProUser(uid, profile.data())) return null
     const { data, error } = consume
       ? await getSupabaseAdmin().rpc("take_daily_quota", { p_uid: uid, p_bucket: bucket, p_max: 2 })
       : await getSupabaseAdmin().rpc("daily_quota_used", { p_uid: uid, p_bucket: bucket })

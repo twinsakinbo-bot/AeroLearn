@@ -50,6 +50,38 @@ The account layout passes the server preview decision to the retained client she
 
 ## Migration and local verification
 
+Trust Pass lifecycle follow-up:
+`20261129024535_block_preview_trust_pass_grants.sql` makes legacy issuance an
+atomic service-only `request_trust_pass` operation. Receipt validation, current
+enrollment, existing access and the profile write use the same transaction.
+Enrollment inserts/updates and issuance serialize on the canonical profile row;
+approval retains its receipt-then-profile lock order. An enabled enrollment
+denies a new unverified pass even if server display flags/private controls are
+off. A pass committed before enrollment remains an unchanged historical record;
+it does not confer purchased access in the preview. Disabled/nonexistent
+enrollment preserves the original 24-hour, receipt-owned, one-use behavior.
+
+Server feature checks share `isServerProUser`: enrolled marked passes do not
+bypass legacy generation quotas or Pro-only APIs, and synthetic core grants do
+not enable new AI rights. The legacy mock bridge rechecks enrollment and paid
+rights under its profile lock, including when display controls are disabled.
+Administrative history/reconciliation remains able to inspect and manage the
+original records. A marked pass with missing expiry cannot block valid licence
+redemption as though it were a permanent purchase; permanent purchased and
+unmarked legacy grants remain protected from replacement.
+
+`tests/trust-pass-grants.sql` adds rollback-isolated database/privilege checks.
+`tests/e2e/retail-trust-pass-lifecycle.mjs` runs inside the existing optimized
+real-Supabase retail suite. It signs fresh synthetic accounts into real GoTrue,
+uses bearer-authenticated application requests and PostgREST RLS, submits and
+reads saved learning work, approves synthetic pending receipts through the
+authenticated administrator route, and redeems synthetic valid codes. It checks
+active/expired/missing-expiry historical passes, identity isolation, disabled
+controls, outages, permanent rights and an observed profile-lock enrollment race.
+Evidence is emitted to `docs/evidence/retail/trust-pass-lifecycle.json`. Existing
+acceptance documents and original assertions remain unchanged; no real receipt,
+purchase, provider execution or production environment is used.
+
 Defensive follow-up migration `20261129023228_distinguish_temporary_retail_access.sql`
 corrects the legacy purchased-access exemption. A profile with both
 `subscription=pro` and a nonempty `trustPassRequestId` is a temporary, unverified
