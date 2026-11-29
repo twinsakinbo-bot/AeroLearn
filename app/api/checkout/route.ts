@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   if (!gate.ok) return gate.response;
   const q = new URL(request.url).searchParams,
     id = q.get("order");
-  if (id && !isUuid(id))
+  if (q.has("order") && (!isUuid(id) || q.getAll("order").length !== 1))
     return checkoutReply({ error: "Choose a valid order." }, 400);
   try {
     return checkoutReply(

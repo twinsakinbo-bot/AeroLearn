@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
@@ -295,7 +296,11 @@ function CheckoutSession({
                     ["Exact amount", naira(order.amount)],
                     ["Order reference", order.reference],
                   ].map(([label, value]) => (
-                    <CopyRow key={label} label={label} value={value} />
+                    <CopyRow
+                      key={`${label}:${value}`}
+                      label={label}
+                      value={value}
+                    />
                   ))}
                 </dl>
                 <ol className="mt-6 list-decimal space-y-2 pl-5 text-body-sm text-muted">
@@ -494,28 +499,82 @@ function Step({ n, title }: { n: string; title: string }) {
   );
 }
 function CopyRow({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
+  const feedbackId = useId(),
+    manualId = useId();
+  const attempt = useRef(0);
+  const [feedback, setFeedback] = useState<{
+    kind: "success" | "failed" | "unavailable";
+    attempt: number;
+  } | null>(null);
+  async function copy() {
+    const currentAttempt = ++attempt.current;
+    try {
+      if (typeof navigator.clipboard?.writeText !== "function") {
+        setFeedback({ kind: "unavailable", attempt: currentAttempt });
+        return;
+      }
+      await navigator.clipboard.writeText(value);
+      if (currentAttempt === attempt.current)
+        setFeedback({ kind: "success", attempt: currentAttempt });
+    } catch {
+      if (currentAttempt === attempt.current)
+        setFeedback({ kind: "failed", attempt: currentAttempt });
+    }
+  }
+  const manual = feedback && feedback.kind !== "success";
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-4">
       <dt className="text-body-sm text-muted">{label}</dt>
-      <dd className="flex min-w-0 max-w-full items-center gap-2 font-semibold">
-        <span className="min-w-0 break-words text-right">{value}</span>
-        <button
-          type="button"
-          className="btn-ghost shrink-0"
-          aria-label={`Copy ${label.toLowerCase()}`}
-          onClick={() =>
-            void navigator.clipboard
-              .writeText(value)
-              .then(() => setCopied(true))
-              .catch(() => setCopied(false))
-          }
+      <dd className="min-w-0 max-w-full font-semibold">
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          <span className="min-w-0 select-text break-words text-right">
+            {value}
+          </span>
+          <button
+            type="button"
+            className="btn-ghost shrink-0"
+            aria-label={`Copy ${label.toLowerCase()}`}
+            aria-describedby={feedbackId}
+            onClick={() => void copy()}
+          >
+            {feedback?.kind === "success" ? (
+              <Check size={16} />
+            ) : (
+              <Copy size={16} />
+            )}
+          </button>
+        </div>
+        <p
+          id={feedbackId}
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className={`${feedback ? "mt-2" : ""} text-body-sm font-normal ${manual ? "text-danger" : "text-success"}`}
         >
-          {copied ? <Check size={16} /> : <Copy size={16} />}
-        </button>
-        <span role="status" className="sr-only">
-          {copied ? `${label} copied` : ""}
-        </span>
+          {feedback && (
+            <span key={feedback.attempt}>
+              {feedback.kind === "success"
+                ? `${label} copied.`
+                : `${feedback.kind === "unavailable" ? "Automatic copying is unavailable in this browser." : "Copy failed. Your browser did not allow clipboard access."} Use the field below: focus it to select the value, then press Ctrl+C (Command+C on Mac), or use your device’s Copy menu.`}
+            </span>
+          )}
+        </p>
+        {manual && (
+          <div className="mt-3">
+            <label htmlFor={manualId} className="text-body-sm font-normal">
+              {label} for manual copying
+            </label>
+            <input
+              id={manualId}
+              aria-describedby={feedbackId}
+              className="mt-2 w-full min-w-0 rounded-lg border border-hairline bg-surface-sunken px-3 py-2 font-mono text-body-sm text-foreground"
+              readOnly
+              value={value}
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => e.currentTarget.select()}
+            />
+          </div>
+        )}
       </dd>
     </div>
   );

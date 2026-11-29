@@ -1,6 +1,6 @@
 # Synthetic checkout engineering evidence
 
-Local validation for the P2-B candidate:
+Original local validation for candidate d36b923 (retained):
 
 - `npm run lint`: no warnings/errors.
 - `npm run typecheck`: passed.
@@ -28,3 +28,14 @@ evidence. The checked-in local evidence does not replace those runs.
 
 R38, L01, L09 and L10 remain **OPEN**. These engineering checks do not constitute
 Dan's independent QA, OpenBot's security acceptance or owner merge/release approval.
+
+The original d36b923 evidence above is retained. The focused review correction
+adds [correction results and clipboard screenshots](corrections/results.json)
+and [production gates/review notes](../../p2-b-review-corrections.md).
+Local verification for this update: **126/126** unit cases (all 120 existing
+cases retained), all database/security/concurrency suites including the new
+103-row queue regression, and **27** authenticated integration/browser groups
+(the original 22 plus five correction groups). The HTTP checks still pass
+106 original authorization cases, four retail and eight checkout gate probes.
+The correction build log is retained in `corrections/build.txt`; CI artifacts
+contain regenerated full-suite screenshots/results for the exact revised SHA.

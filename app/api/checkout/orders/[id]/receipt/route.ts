@@ -12,7 +12,8 @@ import {
 import { validateReceipt } from "@/lib/checkout/receipt-validation";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/institutional/contracts";
-import { rateLimit } from "@/lib/rate-limit";
+import { enforceSharedRateLimit } from "@/lib/shared-rate-limit";
+import { ReceiptValidationUnavailable } from "@/lib/checkout/pdf-validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(
@@ -27,11 +28,20 @@ export async function POST(
     receiptId = request.headers.get("x-upload-id");
   if (!isUuid(id) || !isUuid(receiptId))
     return checkoutReply({ error: "Choose a valid upload." }, 400);
-  if (!rateLimit("checkout-upload", gate.uid, { max: 20, windowMs: 60000 }).ok)
-    return checkoutReply(
-      { error: "Please wait before trying another receipt." },
-      429,
-    );
+  // Enforced across instances and restarts, before body buffering or decoding.
+  // A counter outage fails closed; there is no process-local fallback.
+  const accountLimit = await enforceSharedRateLimit(
+    "checkout-upload",
+    gate.uid,
+    { max: 20, windowMs: 60000 },
+  );
+  if (accountLimit) return accountLimit;
+  const globalLimit = await enforceSharedRateLimit(
+    "checkout-upload-global",
+    "checkout-preview",
+    { max: 120, windowMs: 60000 },
+  );
+  if (globalLimit) return globalLimit;
   try {
     await checkoutCommand(gate.uid, "get", id);
   } catch (e) {
@@ -45,6 +55,8 @@ export async function POST(
       request.headers.get("content-type")?.split(";")[0] || "",
     );
   } catch (e) {
+    if (e instanceof ReceiptValidationUnavailable)
+      return checkoutReply({ error: e.message }, 503);
     return checkoutReply(
       {
         error:

@@ -40,6 +40,15 @@ const MAINTENANCE_GATED = ["/app", "/app/:path*", "/admin", "/admin/:path*"];
 
 const nextConfig = {
   reactStrictMode: true,
+  outputFileTracingIncludes: {
+    "/api/checkout/orders/*/receipt": [
+      "./lib/checkout/pdf-validation-worker.mjs",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.mjs",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "./node_modules/pdfjs-dist/standard_fonts/**/*",
+      "./node_modules/@napi-rs/canvas*/**/*",
+    ],
+  },
   async headers() {
     const security = [
       { key: "X-Content-Type-Options", value: "nosniff" },

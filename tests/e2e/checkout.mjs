@@ -1,5 +1,6 @@
 /** Local real GoTrue/PostgREST/Storage + optimized Next + Chromium. Synthetic only. */
 import assert from "node:assert/strict";
+import { verifyCheckoutReviewCorrections } from "./checkout-review-corrections.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -1114,13 +1115,11 @@ try {
             await p.getByAltText("Selected receipt preview").count(),
             0,
           );
-          await p
-            .getByLabel("Receipt file")
-            .setInputFiles({
-              name: "synthetic-preview.pdf",
-              mimeType: "application/pdf",
-              buffer: pdf,
-            });
+          await p.getByLabel("Receipt file").setInputFiles({
+            name: "synthetic-preview.pdf",
+            mimeType: "application/pdf",
+            buffer: pdf,
+          });
           const pdfCanvas = p.getByRole("img", {
             name: "Rendered PDF receipt preview",
           });
@@ -1405,6 +1404,21 @@ try {
       await c.close();
     },
   );
+  await verifyCheckoutReviewCorrections({
+    base,
+    env,
+    pool,
+    actors,
+    actor,
+    request,
+    create,
+    pending,
+    review,
+    upload,
+    order,
+    context,
+    check,
+  });
   await check(
     "default-off and hosted environment fail closed with no payment mutation",
     async () => {

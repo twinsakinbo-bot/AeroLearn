@@ -69,9 +69,14 @@ uploads pass through the server route with order ownership checks, bounded
 stream reading, a 5 MiB limit and an allowlist of PNG, JPEG, WebP and PDF.
 Images require full Sharp decoding, matching actual format, a single frame,
 40-megapixel ceiling and a five-second decoding timeout. PDFs require a header,
-EOF, successful bounded parsing and 1–20 pages; common active-content markers
-are rejected. No OCR, external analysis or receipt authenticity inference occurs.
-PDF validation is a format check, not an antivirus or bank-settlement service.
+EOF and maintained PDF.js structural/content parsing in a bounded worker: 20 pages,
+50,000 operators, 250,000 text characters and a five-second parent deadline.
+Decoded actions and embedded files are rejected; literal marker checks alone
+never establish validity. Worker heap/admission limits bound parsing work, but
+are not a complete OS memory/security sandbox. No OCR, external analysis or
+receipt authenticity inference occurs. **Production requires independently
+verified PDF sanitization/malware screening and hard resource isolation.** See
+[review corrections and mandatory production gates](p2-b-review-corrections.md).
 
 Original bytes are SHA-256 hashed, reserved under an account/order/revision UUID
 path and uploaded with `upsert:false`. Ready revisions and their storage objects
@@ -79,7 +84,10 @@ cannot be overwritten/deleted. If Storage succeeds but the response is lost,
 retry recovers only the same hash/size/MIME and revision. A ready current retry
 is idempotent, including after submission; it cannot reset pending/approved
 status or resurrect a rejected/older revision. Maximum 12 reserved revisions per
-order, 20 new orders/day, and per-account upload throttling bound the preview.
+order, 20 new orders/day, and shared database upload limits (20/account/minute
+and 120/deployment/minute) bound the preview. Counter failure returns 503; no
+process-local fallback bypasses the shared limits. Shared byte/concurrency and
+operational readiness remain mandatory production gates.
 
 Selection supports local image/PDF preview, removal/replacement and real XHR
 upload progress. PDF first-page pixels are rendered by a lazily loaded, pinned
