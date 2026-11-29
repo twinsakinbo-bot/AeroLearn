@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { LEGACY_BANK_TRANSFER } from "@/lib/payment-method"
 import { useRouter } from "next/navigation"
 import { auth, onAuthStateChanged, type User } from "@/lib/auth"
 import { addDoc, collection, db, doc, getDoc, serverTimestamp, updateDoc } from "@/lib/db"
@@ -53,12 +54,12 @@ const MAX_BYTES = 5 * 1024 * 1024
 
 /** Account the site owner receives transfers into. Kept here, shown in step 2. */
 const BANK = [
-  { label: "Bank", value: "Opay Digital Services", copyable: false },
-  { label: "Account number", value: "9135365485", copyable: true },
-  { label: "Account name", value: "Akinbo Adetayo Solomon", copyable: false },
+  { label: "Bank", value: LEGACY_BANK_TRANSFER.bankName, copyable: false },
+  { label: "Account number", value: LEGACY_BANK_TRANSFER.accountNumber, copyable: true },
+  { label: "Account name", value: LEGACY_BANK_TRANSFER.accountName, copyable: false },
 ]
 
-const ACCOUNT_NUMBER = "9135365485"
+const ACCOUNT_NUMBER = LEGACY_BANK_TRANSFER.accountNumber
 
 function Step({
   n,

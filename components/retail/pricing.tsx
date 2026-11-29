@@ -7,9 +7,11 @@ import { naira, type RetailPlan } from "@/lib/retail/contracts";
 export function RetailPricing({
   plans,
   showComparison = true,
+  checkoutEnabled = false,
 }: {
   plans: RetailPlan[];
   showComparison?: boolean;
+  checkoutEnabled?: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const rows: [string, (p: RetailPlan) => string][] = [
@@ -52,7 +54,7 @@ export function RetailPricing({
         className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-body-sm"
         role="note"
       >
-        <strong>Private development preview.</strong> Purchases are unavailable.
+        <strong>Private development preview.</strong> {checkoutEnabled ? "Synthetic bank-transfer checkout is available to assigned test accounts only. Do not make a real transfer." : "Purchases are unavailable."}
         Proposed Pro ceilings are enforced here for synthetic testing and
         require release approval. Existing purchased rights are preserved.
       </div>
@@ -119,6 +121,8 @@ export function RetailPricing({
                 <Link href="/app" className="btn-secondary mt-auto">
                   Continue learning <ArrowRight size={15} aria-hidden="true" />
                 </Link>
+              ) : checkoutEnabled ? (
+                <Link href={`/app/checkout?plan=${p.id}`} className={`${p.recommended ? "btn-primary" : "btn-secondary"} mt-auto`}>Choose {p.name} <ArrowRight size={15} aria-hidden="true" /></Link>
               ) : (
                 <button
                   type="button"
@@ -135,7 +139,7 @@ export function RetailPricing({
         <p className="mt-2 min-h-6 text-body-sm text-muted" role="status">
           {selected
             ? `${plans.find((p) => p.id === selected)?.name} selected. Checkout is not available in this preview.`
-            : "No card details, bank transfer or automatic renewal in this preview."}
+            : checkoutEnabled ? "Choose a duration to create a synthetic order. Do not send real funds." : "No card details, bank transfer or automatic renewal in this preview."}
         </p>
       </div>
       {showComparison && (

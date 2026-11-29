@@ -24,6 +24,7 @@
     "test:institutional:http": "node tests/institutional-safeguards-http.mjs",
     "test:math-review": "python3 scripts/verify-mathematics-draft.py",
     "test:pilot:e2e": "node tests/e2e/mock-workflow.mjs",
+    "test:checkout:e2e": "node tests/e2e/checkout.mjs",
     "test:integration:real": "node tests/e2e/real-supabase-integration.mjs"
   },
   "dependencies": {
@@ -42,6 +43,7 @@
     "next": "15.5.29",
     "papaparse": "^5.4.1",
     "pdf-parse": "^1.1.1",
+    "pdfjs-dist": "6.5.438",
     "postcss": "8.5.33",
     "react": "18.3.1",
     "react-dom": "18.3.1",
@@ -51,6 +53,7 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "resend": "^6.21.0",
+    "sharp": "0.35.5",
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "3.4.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
