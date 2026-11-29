@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   useCallback,
   useEffect,
@@ -33,6 +34,10 @@ import {
   type CheckoutPlan,
 } from "@/lib/checkout/contracts";
 import { naira, expiryText } from "@/lib/retail/contracts";
+const PdfPreview = dynamic(() => import("./pdf-preview"), {
+  ssr: false,
+  loading: () => <p role="status">Loading PDF preview…</p>,
+});
 
 export default function Checkout({ orderId }: { orderId?: string }) {
   return (
@@ -683,13 +688,7 @@ function ReceiptUpload({
                 <FileText size={18} />
                 PDF receipt preview
               </p>
-              <iframe
-                title="Receipt PDF preview"
-                sandbox=""
-                referrerPolicy="no-referrer"
-                src={url}
-                className="h-64 w-full rounded-lg border border-hairline"
-              />
+              <PdfPreview file={file} />
             </>
           ) : (
             // Local blob previews must never pass through an image optimizer.

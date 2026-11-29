@@ -385,7 +385,10 @@ try {
   for (const s of [build.stdout, build.stderr])
     s.on("data", (v) => (buildLog += v));
   const code = await new Promise((r) => build.once("exit", r));
-  writeFileSync(evidence + "/build.txt", buildLog.replace(/[ \t\r]+$/gm, "").trimEnd() + "\n");
+  writeFileSync(
+    evidence + "/build.txt",
+    buildLog.replace(/[ \t\r]+$/gm, "").trimEnd() + "\n",
+  );
   assert.equal(code, 0, buildLog.slice(-5000));
   await start();
   browser = await chromium.launch();
@@ -1111,6 +1114,38 @@ try {
             await p.getByAltText("Selected receipt preview").count(),
             0,
           );
+          await p
+            .getByLabel("Receipt file")
+            .setInputFiles({
+              name: "synthetic-preview.pdf",
+              mimeType: "application/pdf",
+              buffer: pdf,
+            });
+          const pdfCanvas = p.getByRole("img", {
+            name: "Rendered PDF receipt preview",
+          });
+          await p.locator('canvas[data-ready="true"]').waitFor();
+          assert.ok(
+            await pdfCanvas.evaluate((c) => {
+              const data = c
+                .getContext("2d")
+                .getImageData(0, 0, c.width, c.height).data;
+              let ink = 0;
+              for (let i = 0; i < data.length; i += 4)
+                if (
+                  data[i + 3] &&
+                  data[i] < 200 &&
+                  data[i + 1] < 200 &&
+                  data[i + 2] < 200
+                )
+                  ink++;
+              return ink > 100;
+            }),
+            "PDF preview contains rendered document ink",
+          );
+          await screenshot(p, `pdf-preview-${width}-${theme}`);
+          await p.getByRole("button", { name: "Remove receipt" }).click();
+          assert.equal(await pdfCanvas.count(), 0);
           await p.getByLabel("Receipt file").setInputFiles({
             name: "synthetic-replacement.png",
             mimeType: "image/png",
@@ -1320,9 +1355,9 @@ try {
       await p.goto(`${base}/app/checkout/orders/${o.id}`);
       await p.getByText(o.reference, { exact: true }).waitFor();
       await p.getByLabel("Receipt file").setInputFiles({
-        name: "private-synthetic.png",
-        mimeType: "image/png",
-        buffer: png,
+        name: "private-synthetic.pdf",
+        mimeType: "application/pdf",
+        buffer: pdf,
       });
       const refreshed = ok(
         await actors.browser.client.auth.refreshSession(),
@@ -1339,7 +1374,9 @@ try {
         );
       }
       await change(refreshed, "TOKEN_REFRESHED");
-      await p.getByAltText("Selected receipt preview").waitFor();
+      await p
+        .getByRole("img", { name: "Rendered PDF receipt preview" })
+        .waitFor();
       await p.evaluate(() => {
         window.__checkoutPrivacy.hold = true;
       });
@@ -1350,7 +1387,12 @@ try {
         .filter({ hasText: "unavailable for your account" })
         .waitFor();
       assert.equal(await p.getByText(o.reference, { exact: true }).count(), 0);
-      assert.equal(await p.getByAltText("Selected receipt preview").count(), 0);
+      assert.equal(
+        await p
+          .getByRole("img", { name: "Rendered PDF receipt preview" })
+          .count(),
+        0,
+      );
       await p.evaluate(() => window.__checkoutPrivacy.release());
       await p.waitForFunction(() => window.__checkoutPrivacy.completed);
       assert.equal(await p.getByText(o.reference, { exact: true }).count(), 0);

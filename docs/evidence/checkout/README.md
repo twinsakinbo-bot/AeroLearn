@@ -17,7 +17,7 @@ Local validation for the P2-B candidate:
 release gates. `lifecycle.json` retains the synthetic awaiting/rejected/resubmitted/
 approved/renewed order snapshots, receipt revisions, reviewer decisions and expiry
 proof. `build.txt` records the optimized loopback build. PNGs cover 360/1280 widths
-in light/dark modes, selection/upload/pending status, rejection, confirmed welcome
+in light/dark modes, actual rendered PDF pixels, selection/upload/pending status, rejection, confirmed welcome
 and administrator review. Account, bank, receipt and transaction fixtures are
 synthetic; there are no bearer tokens, signed receipt URLs or provider credentials.
 

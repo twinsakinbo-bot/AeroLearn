@@ -82,7 +82,11 @@ status or resurrect a rejected/older revision. Maximum 12 reserved revisions per
 order, 20 new orders/day, and per-account upload throttling bound the preview.
 
 Selection supports local image/PDF preview, removal/replacement and real XHR
-upload progress. Removing an unsubmitted local selection sends no bytes. A
+upload progress. PDF first-page pixels are rendered by a lazily loaded, pinned
+PDF.js browser worker served from local static assets. Annotations and XFA are
+disabled; document scripts/actions are never executed. Its task is destroyed
+on replacement or identity change. No iframe/plugin or external PDF service is
+used. The CI/runtime uses Node 22 (22.13 or newer). Removing an unsubmitted local selection sends no bytes. A
 rejected submission creates a new revision, preserving the original bytes,
 reviewer decision and explanation. Failed reservations are retained as reserved
 history rather than silently deleting financial records. Server-validated

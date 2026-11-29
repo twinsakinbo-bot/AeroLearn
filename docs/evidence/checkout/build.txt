@@ -10,7 +10,7 @@
  ✓ (pwa) Found a custom worker implementation at /workspace/AeroLearn/worker/index.js.
  ✓ (pwa) Building the custom worker to /workspace/AeroLearn/public/worker-5654a1ccdba19138.js...
  ○ (pwa) Custom runtimeCaching array found, using it instead of the default one.
- ✓ Compiled successfully in 14.5s
+ ✓ Compiled successfully in 15.5s
    Linting and checking validity of types ...
    Collecting page data ...
    Generating static pages (0/81) ...
@@ -29,11 +29,11 @@ Route (app)                                     Size  First Load JS
 ├ ○ /admin/aloc-sync                         6.89 kB         174 kB
 ├ ○ /admin/automation                        5.83 kB         167 kB
 ├ ○ /admin/curriculum                        6.22 kB         175 kB
-├ ○ /admin/lesson-editor                     8.08 kB         176 kB
+├ ○ /admin/lesson-editor                     8.08 kB         177 kB
 ├ ○ /admin/lesson-generator                  6.56 kB         168 kB
 ├ ○ /admin/lesson-importer                   8.62 kB         170 kB
 ├ ○ /admin/licences                          7.87 kB         172 kB
-├ ƒ /admin/payments                          2.16 kB         165 kB
+├ ƒ /admin/payments                          2.17 kB         166 kB
 ├ ○ /admin/question-importer                 20.1 kB         194 kB
 ├ ○ /admin/questions                         6.71 kB         176 kB
 ├ ○ /admin/students                          5.32 kB         171 kB
@@ -96,16 +96,16 @@ Route (app)                                     Size  First Load JS
 ├ ƒ /api/subscription/notify-receipt           283 B         105 kB
 ├ ƒ /api/subscription/reminders                283 B         105 kB
 ├ ƒ /api/subscription/trust-pass               283 B         105 kB
-├ ƒ /app                                     13.9 kB         179 kB
+├ ƒ /app                                     13.9 kB         180 kB
 ├ ƒ /app/calculator                          6.12 kB         124 kB
 ├ ƒ /app/challenges                          7.55 kB         176 kB
-├ ƒ /app/checkout                              175 B         163 kB
-├ ƒ /app/checkout/orders/[id]                  175 B         163 kB
+├ ƒ /app/checkout                              178 B         164 kB
+├ ƒ /app/checkout/orders/[id]                  178 B         164 kB
 ├ ƒ /app/community                           10.8 kB         176 kB
-├ ƒ /app/downloads                           5.75 kB         177 kB
+├ ƒ /app/downloads                           5.75 kB         178 kB
 ├ ƒ /app/essay-grader                        5.82 kB         218 kB
 ├ ƒ /app/homework                            6.27 kB         172 kB
-├ ƒ /app/institutional                       7.28 kB         159 kB
+├ ƒ /app/institutional                       7.28 kB         160 kB
 ├ ƒ /app/institutional/activities            5.17 kB         154 kB
 ├ ƒ /app/institutional/ai-costs              6.06 kB         155 kB
 ├ ƒ /app/institutional/partnership           2.86 kB         188 kB
@@ -115,7 +115,7 @@ Route (app)                                     Size  First Load JS
 ├ ƒ /app/learn/[id]                          9.83 kB         304 kB
 ├ ƒ /app/messages                            13.9 kB         223 kB
 ├ ƒ /app/mock-exams                            185 B         186 kB
-├ ƒ /app/notes                               6.87 kB         298 kB
+├ ƒ /app/notes                               6.87 kB         299 kB
 ├ ƒ /app/pathways                               6 kB         158 kB
 ├ ƒ /app/practice                               5 kB         191 kB
 ├ ƒ /app/profile                             11.6 kB         180 kB
@@ -126,7 +126,7 @@ Route (app)                                     Size  First Load JS
 ├ ƒ /app/timetable                            6.5 kB         172 kB
 ├ ƒ /app/upgrade                             10.1 kB         182 kB
 ├ ƒ /app/weak-topics                         6.22 kB         172 kB
-├ ○ /auth/action                             7.36 kB         174 kB
+├ ○ /auth/action                             7.36 kB         175 kB
 ├ ƒ /auth/callback                             283 B         105 kB
 ├ ○ /auth/login                              7.93 kB         179 kB
 ├ ○ /auth/signup                             4.97 kB         185 kB
@@ -147,7 +147,7 @@ Route (app)                                     Size  First Load JS
 ├ ○ /legal/terms                               231 B         173 kB
 ├ ○ /maintenance                               283 B         105 kB
 ├ ○ /onboarding                              3.94 kB         184 kB
-├ ƒ /pricing                                   209 B         176 kB
+├ ƒ /pricing                                   209 B         177 kB
 ├ ○ /product/analytics                         231 B         173 kB
 ├ ○ /product/learning                          231 B         173 kB
 ├ ○ /product/practice                          231 B         173 kB
@@ -157,7 +157,7 @@ Route (app)                                     Size  First Load JS
 + First Load JS shared by all                 105 kB
   ├ chunks/4696-a3f76f3dd11e75ba.js          48.4 kB
   ├ chunks/4bd1b696-100b9d70ed4e49c1.js      54.2 kB
-  └ other shared chunks (total)              2.25 kB
+  └ other shared chunks (total)              2.42 kB
 
 
 ○  (Static)   prerendered as static content
