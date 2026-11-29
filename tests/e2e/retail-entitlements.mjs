@@ -8,6 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { chromium } from "@playwright/test";
 import pg from "pg";
 import { verifyTrustPassLifecycle } from "./retail-trust-pass-lifecycle.mjs";
+import { verifyMockIdentityPrivacy } from "./mock-identity-privacy.mjs";
 assert.ok(!existsSync("supabase/.temp/project-ref"), "No hosted project link");
 const cfg = JSON.parse(
   execFileSync("npx", ["--yes", "supabase@3.4.0", "status", "-o", "json"], {
@@ -851,6 +852,14 @@ try {
     },
   );
   await verifyTrustPassLifecycle({ cfg, pool, base, check, stopApp, startApp });
+  await check("R38 direct mock account-switch privacy and same-account refresh", async () => {
+    const histories = await Promise.all(["basic", "pro"].map(name => request(name, "/api/retail-learning")));
+    const refreshed = ok(await actors.basic.client.auth.refreshSession()).session;
+    await verifyMockIdentityPrivacy({ browser, base, apiUrl: cfg.API_URL,
+      sessions: [actors.basic.session, actors.pro.session], refreshedSession: refreshed,
+      retailPreview: true, evidence });
+    assert.deepEqual(await Promise.all(["basic", "pro"].map(name => request(name, "/api/retail-learning").then(r => r.body.history))), histories.map(r => r.body.history), "Account switching cannot alter legitimate server-saved history");
+  });
   await check(
     "no external execution, contacts, payments or draft content publication",
     async () => {

@@ -2,10 +2,12 @@
 
 import { RetailAccount } from "@/components/retail/account"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { useRouter } from "next/navigation"
-import { auth, onAuthStateChanged } from "@/lib/auth"
+import { auth, onAuthStateChanged, type User } from "@/lib/auth"
 import { db, doc, getDoc } from "@/lib/db"
+import { getSupabase } from "@/lib/supabase/client"
 import {
   Award,
   BookOpen,
@@ -85,9 +87,57 @@ function formatTime(seconds: number) {
   return `${m}m ${s}s`
 }
 
-export default function MockExamsPage({retailPreview=false,initialMode="full"}:{retailPreview?:boolean;initialMode?:"full"|"revision"}) {
+type MockPageProps = { retailPreview?: boolean; initialMode?: "full" | "revision" }
+type ExamIdentity = { uid: string; controller: AbortController; current: () => boolean }
+
+/** The entire in-memory examination belongs to one continuous identity session.
+ * Remount on account changes, including A -> B -> A; refreshes keep the same key.
+ */
+export default function MockExamsPage(props: MockPageProps) {
   const router = useRouter()
-  const [uid, setUid] = useState<string | null>(null)
+  const identityRef = useRef<ExamIdentity | null>(null)
+  const [owner, setOwner] = useState<{ identity: ExamIdentity; user: User } | null>(null)
+  useEffect(() => {
+    const off = onAuthStateChanged(auth, (user) => {
+      const previous = identityRef.current
+      if (user && previous?.uid === user.uid) {
+        setOwner({ identity: previous, user })
+        return
+      }
+      // Invalidate before rendering or redirecting: queued callbacks and token
+      // reads from the old session must stop even if transport ignores abort.
+      previous?.controller.abort()
+      const controller = new AbortController()
+      const identity: ExamIdentity | null = user ? {
+        uid: user.uid,
+        controller,
+        current: () => identityRef.current === identity && !controller.signal.aborted && auth.currentUser?.uid === user.uid,
+      } : null
+      identityRef.current = identity
+      if (previous) {
+        const url = new URL(window.location.href)
+        url.searchParams.delete("resume")
+        url.searchParams.delete("institution")
+        window.history.replaceState(window.history.state, "", url)
+        // Remove private DOM, dialogs and timers in the auth notification,
+        // before a new learner's profile or network requests can resolve.
+        flushSync(() => setOwner(identity && user ? { identity, user } : null))
+      } else setOwner(identity && user ? { identity, user } : null)
+      if (!user) router.replace("/auth/login")
+    })
+    return () => {
+      identityRef.current?.controller.abort()
+      identityRef.current = null
+      off()
+    }
+  }, [router])
+  return owner
+    ? <MockExamSession key={owner.identity.uid} {...props} {...owner} />
+    : <LoadingState full text="Loading mock exams…" />
+}
+
+function MockExamSession({ identity, user, retailPreview = false, initialMode = "full" }: MockPageProps & { identity: ExamIdentity; user: User }) {
+  const uid = identity.uid
   const [loading, setLoading] = useState(true)
   const [subscription, setSubscription] = useState<{ isPro: boolean } | null>(null)
 
@@ -117,52 +167,64 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
   const dialogRef = useRef<HTMLDialogElement>(null)
   const deadlineRef = useRef(0)
   const startRequestRef = useRef<{ key: string; id: string } | null>(null)
-  const request = async (body: unknown) => {
-    const token = await auth.currentUser?.getIdToken()
+  const tokenForIdentity = useCallback(async () => {
+    if (!identity.current()) throw new DOMException("Identity changed", "AbortError")
+    const { data, error } = await getSupabase().auth.getSession()
+    // Storage may change before its auth notification. Bind the token and its
+    // session user together instead of borrowing the global account's token.
+    if (error || !identity.current() || data.session?.user.id !== identity.uid)
+      throw new DOMException("Identity changed", "AbortError")
+    return data.session.access_token
+  }, [identity])
+  const request = useCallback(async (body: unknown) => {
+    const token = await tokenForIdentity()
     const school = body && typeof body === "object" && "institutionId" in body ? String(body.institutionId) : ""
     const response = await fetch("/api/mock-exams", {
       method: "POST",
       cache: "no-store",
+      signal: identity.controller.signal,
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(school ? { "X-Institution-Id": school } : {}) },
       body: JSON.stringify(body),
     })
     const result = await response.json()
+    if (!identity.current()) throw new DOMException("Identity changed", "AbortError")
     if (!response.ok) throw new Error(result.error || "The exam could not be saved. Please retry.")
     return result
-  }
+  }, [identity, tokenForIdentity])
   const submitRef = useRef<(timeExpired?: boolean) => void>(() => {})
   const submittedRef = useRef(false)
   const resultIdRef = useRef("")
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        router.replace("/auth/login")
-        return
-      }
-      setUid(user.uid)
+    let live = true
+    const controller = new AbortController()
+    const current = () => live && identity.current()
+    void (async () => {
       const org = new URLSearchParams(window.location.search).get('institution') || ''
       setSchoolContext(org)
       if (org) {
-        const token = await user.getIdToken()
         try {
-          const response = await fetch('/api/institutional/licensing', { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, 'X-Institution-Id': org } })
+          const token = await tokenForIdentity()
+          if (!current()) return
+          const response = await fetch('/api/institutional/licensing', { cache: 'no-store', signal: controller.signal, headers: { Authorization: `Bearer ${token}`, 'X-Institution-Id': org } })
           const context = response.ok ? await response.json() : null
-          setSchoolAccess(!!context?.entitlement)
-        } catch { setSchoolAccess(false) }
+          if (current()) setSchoolAccess(!!context?.entitlement)
+        } catch { if (current()) setSchoolAccess(false) }
       }
       try {
+        if (!current()) return
         const snap = await getDoc(doc(db, "users", user.uid))
-        if (snap.exists()) setSubscription({ isPro: isProUser(snap.data()) })
+        if (current() && snap.exists()) setSubscription({ isPro: isProUser(snap.data()) })
       } catch (error) {
+        if (!current()) return
         console.error("Failed to load your data:", error)
         setBanner({ tone: "error", text: "We could not load your account. Reload the page." })
       } finally {
-        setLoading(false)
+        if (current()) setLoading(false)
       }
-    })
-    return () => unsubscribe()
-  }, [router])
+    })()
+    return () => { live = false; controller.abort() }
+  }, [identity, user, tokenForIdentity])
 
   useEffect(() => {
     if (!retailPreview || !uid || schoolContext) return
@@ -174,10 +236,12 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
     let live=true
     void(async()=>{
       try{
-        const response=await fetch(`/api/retail-learning?attempt=${encodeURIComponent(id)}`,{cache:"no-store",headers:{Authorization:`Bearer ${await auth.currentUser?.getIdToken()}`}})
+        const token=await tokenForIdentity()
+        if(!live||!identity.current())return
+        const response=await fetch(`/api/retail-learning?attempt=${encodeURIComponent(id)}`,{cache:"no-store",signal:identity.controller.signal,headers:{Authorization:`Bearer ${token}`}})
         const body=await response.json()
         if(!response.ok||!body.attempt)throw Error(body.error||"Saved activity unavailable.")
-        if(!live)return
+        if(!live||!identity.current())return
         const a=body.attempt
         resultIdRef.current=a.id;submittedRef.current=!!a.result
         setExamType(a.exam);setSelectedSubjects(a.subjects);setMode(a.mode)
@@ -185,10 +249,10 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
         deadlineRef.current=Date.parse(a.startedAt)+a.durationSeconds*1000
         setTimeRemaining(Math.max(0,Math.ceil((deadlineRef.current-Date.now())/1000)))
         if(a.result){setScore(a.result.score);setState("results")}else setState("active")
-      }catch(e){if(live)setBanner({tone:"error",text:e instanceof Error?e.message:"Saved activity unavailable."})}
+      }catch(e){if(live&&identity.current())setBanner({tone:"error",text:e instanceof Error?e.message:"Saved activity unavailable."})}
     })()
     return()=>{live=false}
-  },[retailPreview,uid,schoolContext])
+  },[retailPreview,uid,schoolContext,identity,tokenForIdentity])
 
   useEffect(() => {
     if (!uid) return
@@ -198,7 +262,8 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
     setSelectedSubjects([])
     void (async () => {
       try {
-        const token = await auth.currentUser?.getIdToken()
+        const token = await tokenForIdentity()
+        if (controller.signal.aborted || !identity.current()) return
         const response = await fetch(`/api/mock-exams?exam=${examType}`, {
           cache: "no-store",
           signal: controller.signal,
@@ -206,16 +271,16 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
         })
         const result = await response.json()
         if (!response.ok) throw new Error("Availability unavailable")
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && identity.current()) {
           setAvailability(result.subjects)
           setDraftAvailable(result.draftReviewAvailable)
         }
       } catch {
-        if (!controller.signal.aborted) setAvailabilityError(true)
+        if (!controller.signal.aborted && identity.current()) setAvailabilityError(true)
       }
     })()
     return () => controller.abort()
-  }, [uid, examType, availabilityVersion])
+  }, [uid, examType, availabilityVersion, identity, tokenForIdentity])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -230,11 +295,11 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
   useEffect(() => {
     if (state !== "active") return
     const timer = setInterval(
-      () => setTimeRemaining(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000))),
+      () => { if (identity.current()) setTimeRemaining(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000))) },
       250,
     )
     return () => clearInterval(timer)
-  }, [state])
+  }, [state, identity])
   useEffect(() => {
     if (state === "active" && timeRemaining === 0) submitRef.current(true)
   }, [state, timeRemaining])
@@ -243,6 +308,7 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
     if (state !== "active" || mode !== "full" || !resultIdRef.current) return
     const timer = setTimeout(() => {
       void request({ action: "checkpoint", attemptId: resultIdRef.current, answers }).catch(() => {
+        if (!identity.current()) return
         setBanner({
           tone: "error",
           text: "Answers have not been backed up. Keep this screen open and restore your connection before the deadline. Late recovery uses only answers already received by the server.",
@@ -250,7 +316,7 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
       })
     }, 300)
     return () => clearTimeout(timer)
-  }, [answers, state, mode])
+  }, [answers, state, mode, identity, request])
 
   const toggleSubject = (subject: string) => {
     setSelectedSubjects((prev) => {
@@ -270,7 +336,7 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
   }
 
   const start = async (draft = false) => {
-    if (!uid || (!draft && selectedSubjects.length === 0)) return
+    if (!identity.current() || (!draft && selectedSubjects.length === 0)) return
     setFetching(true)
     setBanner(null)
     try {
@@ -296,12 +362,13 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
       setTimeRemaining(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)))
       setState("active")
     } catch (error) {
+      if (!identity.current()) return
       setBanner({
         tone: "error",
         text: error instanceof Error ? error.message : "The exam did not load. Retry.",
       })
     } finally {
-      setFetching(false)
+      if (identity.current()) setFetching(false)
     }
   }
 
@@ -312,7 +379,7 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
   }
 
   const submit = async (confirmed = false) => {
-    if (state !== "active" || submittedRef.current) return
+    if (!identity.current() || state !== "active" || submittedRef.current) return
     if (!confirmed) {
       setConfirmAction("submit")
       return
@@ -335,13 +402,14 @@ export default function MockExamsPage({retailPreview=false,initialMode="full"}:{
       setShowCalculator(false)
       setState("results")
     } catch (error) {
+      if (!identity.current()) return
       submittedRef.current = false
       setBanner({
         tone: "error",
         text: error instanceof Error ? error.message : "Your result was not saved. Retry submission.",
       })
     } finally {
-      setSaving(false)
+      if (identity.current()) setSaving(false)
     }
   }
 

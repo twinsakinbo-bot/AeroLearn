@@ -50,6 +50,34 @@ The account layout passes the server preview decision to the retained client she
 
 ## Migration and local verification
 
+R38 direct examination privacy: `MockLearning` now owns a separate, keyed
+examination session for each continuous authenticated identity. The auth
+notification invalidates the old session and synchronously removes its private
+DOM before another learner's reads can finish. Unmount clears questions, answers,
+scores, attempt/retry IDs, deadlines, timers, dialogs, calculator state, review
+content and school access. Old resume/school URL parameters are removed on an
+identity transition. A same-account token refresh retains the session and active
+examination while refreshing its read-only profile.
+
+Every examination request checks its originating session before/after token
+acquisition and after response parsing; stale success, error and finalization
+callbacks cannot mutate the new session. Availability, school/profile reads and
+saved-attempt resumes use the same boundary. Session cancellation also covers
+unmount and A→B→A transitions, including when transport ignores cancellation.
+No saved attempt, score, receipt, entitlement or usage row is deleted or reset.
+
+`tests/e2e/mock-identity-privacy.mjs` exercises the actual direct page in Chromium
+at 360px and 1280px, with deterministic private-response gates and a controlled
+browser clock. Its synthetic fetch fixtures intentionally ignore AbortSignal.
+It runs additively in both the retained pilot workflow and optimized real-Auth
+retail suite; the latter also compares legitimate server-saved history before
+and after. The pilot runs 34 cases and the optimized retail suite runs 38,
+including saved-attempt/result races, across both viewport widths. A separate
+checkout of `ec1207fe` fails the new synchronous private-DOM clearing assertion.
+Evidence is emitted as `mock-identity-privacy.json` in each suite's
+existing CI artifact. Original tests and acceptance criteria remain unchanged;
+independent acceptance of the revised exact head remains separate from CI.
+
 Trust Pass lifecycle follow-up:
 `20261129024535_block_preview_trust_pass_grants.sql` makes legacy issuance an
 atomic service-only `request_trust_pass` operation. Receipt validation, current
