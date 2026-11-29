@@ -73,7 +73,7 @@ NOTICE:  trigger "conversations_membership_guard" for relation "public.conversat
 
                                   call
 -------------------------------------------------------------------------
- {"version": "6fd83636-8cd4-4861-a9c9-6c6651593a58", "configured": true}
+ {"version": "dbcac50a-2a99-4c87-8221-809d7f2bf77b", "configured": true}
 (1 row)
 
               set_config
@@ -108,7 +108,7 @@ NOTICE:  trigger "conversations_membership_guard" for relation "public.conversat
 
                                    ck
 -------------------------------------------------------------------------
- {"version": "270fd1ff-a0a5-4cc5-95a5-dfa743811810", "configured": true}
+ {"version": "e9010570-8578-4a44-85e8-f436cc257e4f", "configured": true}
 (1 row)
 
  denied
@@ -186,5 +186,6 @@ PASS: same reservation idempotency — actual lock barrier and expected settleme
 PASS: final shared ingress bytes — actual lock barrier and expected settlement
 PASS: shared body read admission — actual lock barrier and expected settlement
 PASS: one processing slot — actual lock barrier and expected settlement
+PASS: expiry after authorization wait — actual lock barrier and expected settlement
 PASS: stop fences late publication — actual lock barrier and expected settlement
-P3-A1: nine deterministic concurrency barriers passed; no financial activation.
+P3-A1: ten deterministic concurrency barriers passed; no financial activation.

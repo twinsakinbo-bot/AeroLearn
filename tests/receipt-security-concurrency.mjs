@@ -16,13 +16,13 @@ function session(name) {
  p.stdin.write(`\\set VERBOSITY verbose\nset application_name='${name}';\n`);
  return {write:s=>p.stdin.write(s+'\n'),end:()=>p.stdin.end(),done,async ready(){for(let i=0;i<150;i++){if(out.includes('READY'))return;await delay(20);}throw Error(err||'No holder marker');}};
 }
-async function pair(name, first, second, denied=true, expectedCode="54000") {
+async function pair(name, first, second, denied=true, expectedCode="54000", afterBlocked=null) {
  const a=session(`receipt-${name}-a`),b=session(`receipt-${name}-b`);
  a.write(`begin;${first}\n\\echo READY`);await a.ready();
  b.write(`begin;${second}commit;`);b.end();
  let blocked=false;
  for(let i=0;i<150;i++){if(sql(`select count(*) from pg_stat_activity where application_name='receipt-${name}-b' and cardinality(pg_blocking_pids(pid))>0`)==='1'){blocked=true;break;}await delay(20);}
- assert.ok(blocked,'An actual database wait must be observed');a.write('commit;');a.end();
+ assert.ok(blocked,'An actual database wait must be observed');if(afterBlocked)await afterBlocked();a.write('commit;');a.end();
  const x=await a.done,y=await b.done;assert.equal(x.code,0,x.err);assert.equal(y.code===0,!denied,y.err);if(denied)assert.ok(y.err.includes(expectedCode),y.err);
  console.log(`PASS: ${name} — actual lock barrier and expected settlement`);
 }
@@ -56,8 +56,15 @@ sql("update receipt_security_private.controls set global_bytes=104857600,max_upl
 await pair('shared body read admission',`select 1 from receipt_security_private.controls where id for update;`,call(2,'read_reserve',randomUUID(),{assetId:r2}));
 await pair('one processing slot',call(12,'lease'),call(12,'lease'));
 const a=JSON.parse(sql("select row_to_json(a) from receipt_security_private.assets a where state='processing'"));
+const late=randomUUID(),lateOrder=order(2),latePath=`${uid(2)}/${lateOrder}/${late}`;
+sql(`insert into receipt_security_private.assets(id,order_id,user_id,path,mime,reserved_bytes,bytes,sha256,upload_expires_at) values('${late}','${lateOrder}','${uid(2)}','${latePath}','image/png',100,100,'${'a'.repeat(64)}',clock_timestamp()+interval '5 seconds');insert into storage.objects(bucket_id,name) values('checkout-receipts','${latePath}');`);
+await pair('expiry after authorization wait',`select 1 from public.users where id='${uid(2)}' for update;`,call(2,'complete',late,{bytes:100,sha256:'a'.repeat(64)}),true,'55000',async()=>{
+ assert.equal(sql(`select clock_timestamp()<upload_expires_at from receipt_security_private.assets where id='${late}'`),'t','Authorization must block before expiry');
+ let expired=false;for(let i=0;i<300;i++){if(sql(`select clock_timestamp()>upload_expires_at from receipt_security_private.assets where id='${late}'`)==='t'){expired=true;break;}await delay(20);}assert.ok(expired,'Actual database clock must pass the deadline before lock release');
+});
+assert.equal(sql(`select count(*) from checkout_private.receipts where id='${late}'`),'0');
 await pair('stop fences late publication',call(12,'stop'),call(12,'verdict',a.id,{leaseToken:a.lease_token,generation:a.generation,result:'simulated_reject',originalSha256:a.sha256}),true,'55000');
 assert.equal(sql("select count(*) from receipt_security_private.verdicts"),'0');
 assert.equal(sql("select count(*) from receipt_security_private.body_reads where state='active'"),'0');
 assert.equal(sql("select count(*) from retail_private.core_grants where checkout_order_id is not null"),'0');
-console.log('P3-A1: nine deterministic concurrency barriers passed; no financial activation.');
+console.log('P3-A1: ten deterministic concurrency barriers passed; no financial activation.');

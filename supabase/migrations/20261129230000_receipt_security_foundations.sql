@@ -193,10 +193,12 @@ declare c receipt_security_private.controls%rowtype;a receipt_security_private.a
   perform 1 from checkout_private.payment_admins where user_id=p_actor and enabled for share;
   if not checkout_private.admin(p_actor) then raise exception 'Synthetic fixture operator required' using errcode='42501';end if;
  end if;
+ n:=clock_timestamp();v_day:=(n at time zone 'Africa/Lagos')::date;
  if p_action='reserve' then
   if not c.uploads_enabled or not receipt_security_private.protected(p_actor) then raise exception 'Quarantine uploads paused' using errcode='55000';end if;
   oid:=(p_payload->>'orderId')::uuid;
   perform public.checkout_command_before_receipt_security(p_actor,'get',oid,'{}');
+  n:=clock_timestamp();v_day:=(n at time zone 'Africa/Lagos')::date;
   select * into a from receipt_security_private.assets where id=p_id;
   if found then
    if a.user_id<>p_actor or a.order_id<>oid or a.mime is distinct from p_payload->>'mime' then raise exception 'Reservation identity conflict' using errcode='22023';end if;
@@ -234,6 +236,8 @@ declare c receipt_security_private.controls%rowtype;a receipt_security_private.a
   select * into a from receipt_security_private.assets where id=(p_payload->>'assetId')::uuid;
   if a.user_id is distinct from p_actor or (a.state not in ('uploading','quarantined','processing','simulated_clear') or (a.state='uploading' and a.upload_expires_at<=n)) then raise exception 'Body owner/reservation required' using errcode='42501';end if;
   perform public.checkout_command_before_receipt_security(p_actor,'get',a.order_id,'{}');
+  n:=clock_timestamp();v_day:=(n at time zone 'Africa/Lagos')::date;
+  if a.state='uploading' and a.upload_expires_at<=n then raise exception 'Upload expired during authorization' using errcode='55000';end if;
   select * into br from receipt_security_private.body_reads where id=p_id;
   if found then
    if br.user_id<>p_actor or br.asset_id<>a.id or br.bytes<>a.reserved_bytes then raise exception 'Read identity conflict' using errcode='22023';end if;
@@ -274,14 +278,18 @@ declare c receipt_security_private.controls%rowtype;a receipt_security_private.a
   if (select count(*) from receipt_security_private.assets where state='processing')>=c.max_processing then raise exception 'Processing capacity full' using errcode='54000';end if;
   select * into a from receipt_security_private.assets where state='quarantined' and attempts<3 order by created_at,id limit 1 for update;
   if not found then return jsonb_build_object('idle',true);end if;
+  n:=clock_timestamp();
   update receipt_security_private.assets set state='processing',lease_token=gen_random_uuid(),lease_expires_at=n+interval '30 seconds',lease_started_at=n,lease_actor=p_actor,lease_policy=c.policy_version,generation=generation+1,attempts=attempts+1 where id=a.id returning * into a;
   insert into receipt_security_private.events(asset_id,actor_id,kind,generation) values(a.id,p_actor,'leased',a.generation);return to_jsonb(a);
  end if;
  select * into a from receipt_security_private.assets where id=p_id for update;
+ n:=clock_timestamp();
  if not found then raise exception 'Quarantine asset unavailable' using errcode='42501';end if;
  if p_action in ('prepare','complete') then
   if a.user_id<>p_actor or not receipt_security_private.protected(p_actor) then raise exception 'Owner required' using errcode='42501';end if;
   perform public.checkout_command_before_receipt_security(p_actor,'get',a.order_id,'{}');
+  n:=clock_timestamp();v_day:=(n at time zone 'Africa/Lagos')::date;
+  if a.state='uploading' and a.upload_expires_at<=n then raise exception 'Upload expired during authorization' using errcode='55000';end if;
   if a.sha256 is not null then
    if (a.sha256,a.bytes) is distinct from (p_payload->>'sha256',(p_payload->>'bytes')::integer) then raise exception 'Immutable original mismatch' using errcode='22023';end if;
    if a.state<>'uploading' then return checkout_private.order_json((select o from checkout_private.orders o where id=a.order_id));end if;
