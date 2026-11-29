@@ -6,7 +6,7 @@ Base: `b5f1cf8f88acd2ed27e613b6a301d338a5ae2309`. Feature branch: `feat/p2-c-pro
 
 This implements a reusable administrative campaign manager and a **default-off, local synthetic-only** Student Early Access preview. It does not authorize a hosted campaign, deployment, real student collection, outreach, provider calls, payments, spending or commercial activation. The Vercel deployment setting for this branch is false before its first push. Main and integration are not changed by this PR.
 
-All prior P0, P1, P2-A and P2-B acceptance files, independent dispositions and archived assertions remain intact. P2-A gates **R38, L01, L09 and L10 remain OPEN**. P2-B remains **5/15 passed, 10/15 partial** under its owner's integration-only exception; all ten partial criteria remain partial. Its mandatory production-security gates remain OPEN: **receipt quarantine/sanitization/malware screening; hard parser isolation; production-scale shared abuse/resource limits**. B15's owner-provided disposition remains passed on all three routes. P2-C engineering regression results do not independently close any of those gates.
+All prior P0, P1, P2-A and P2-B acceptance files, independent dispositions and archived assertions remain intact. The generic HTTP route-discovery harness adds four disabled-campaign checks alongside the existing retail/checkout gate checks; every existing assertion is unchanged. P2-A gates **R38, L01, L09 and L10 remain OPEN**. P2-B remains **5/15 passed, 10/15 partial** under its owner's integration-only exception; all ten partial criteria remain partial. Its mandatory production-security gates remain OPEN: **receipt quarantine/sanitization/malware screening; hard parser isolation; production-scale shared abuse/resource limits**. B15's owner-provided disposition remains passed on all three routes. P2-C engineering regression results do not independently close any of those gates.
 
 No checkout switch, live bank configuration, receipt policy, purchase ledger, school licence, Trust Pass classification, customer profile or historical learning/usage data is rewritten by the migration. Checkout remains independently default-off.
 
@@ -60,7 +60,7 @@ All statuses below refer only to implementation verification, not Dan/OpenBot in
 
 | ID | Requirement | Regression evidence |
 | --- | --- | --- |
-| C01 | Default off; hosted environment cannot activate pages or API; deployments disabled before push | unit gate matrix; authenticated disabled-page browser checks; `vercel.json` |
+| C01 | Default off; hosted environment cannot activate pages or API; deployments disabled before push | unit gate matrix; four HTTP gate checks; authenticated disabled-page browser checks; `vercel.json` |
 | C02 | Verified identity; separate campaign permission; school/payment/general user denial; no client actor spoof | database privilege checks; authenticated API/RPC/browser checks |
 | C03 | Create/configure bounded reusable draft terms; published terms frozen | unit form validation; SQL/HTTP lifecycle |
 | C04 | All six states; explicit activation; scheduled never auto-activates; completed only after expiry | SQL lifecycle; authenticated lifecycle and admin UI |
