@@ -4,7 +4,7 @@ import { NextResponse } from "next/server"
 import { aiKey, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
 
 import { getAdminAuth, getAdminDb } from "@/lib/db-admin"
-import { isProUser } from "@/lib/plan-access"
+import { isServerProUser } from "@/lib/server-plan-access"
 import { enforceAiRateLimit } from "@/lib/ai-rate-limit"
 
 /**
@@ -40,7 +40,7 @@ async function handlePost(req: Request) {
     const blocked = await denyProtectedLearner(uid)
     if (blocked) return blocked
     const profile = await getAdminDb().collection("users").doc(uid).get()
-    if (!isProUser(profile.data())) {
+    if (!await isServerProUser(uid, profile.data())) {
       return NextResponse.json(
         { error: "Essay grading is a Pro feature." },
         { status: 403 },

@@ -42,7 +42,7 @@ const NAV: NavLink[] = [
   { href: "/about", label: "About" },
 ]
 
-export function SiteHeader() {
+export function SiteHeader({compactActions=false}:{compactActions?:boolean}) {
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
   const [productOpen, setProductOpen] = useState(false)
@@ -169,7 +169,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           {signedIn ? (
-            <Link href="/app" className="btn-primary btn-sm">
+            <Link href="/app" className={cn("btn-primary btn-sm",compactActions&&"hidden sm:inline-flex")}>
               Go to dashboard
             </Link>
           ) : (
@@ -177,7 +177,7 @@ export function SiteHeader() {
               <Link href="/auth/login" className="btn-ghost btn-sm hidden sm:inline-flex">
                 Log in
               </Link>
-              <Link href="/auth/signup" className="btn-primary btn-sm">
+              <Link href="/auth/signup" className={cn("btn-primary btn-sm",compactActions&&"hidden sm:inline-flex")}>
                 Get started free
               </Link>
             </>

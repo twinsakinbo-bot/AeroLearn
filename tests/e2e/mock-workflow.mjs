@@ -9,6 +9,7 @@ import http from "node:http"
 import { setTimeout as delay } from "node:timers/promises"
 import pg from "pg"
 import { chromium } from "@playwright/test"
+import { verifyMockIdentityPrivacy } from "./mock-identity-privacy.mjs"
 const container = `aerolearn-pilot-e2e-${process.pid}`
 const reviewer = "e0000000-0000-4000-8000-000000000001",
   student = "e0000000-0000-4000-8000-000000000002",
@@ -517,6 +518,10 @@ try {
   console.log(
     "40-question Economics: 40-minute timer, one answer, concurrent submissions, 1/40 score, one reward/progress update, foreign denial and independent short-mode allowance passed.",
   )
+  await verifyMockIdentityPrivacy({ browser, base, apiUrl, sessions: [student, other].map(id => ({
+    access_token: tokenFor(id), refresh_token: "synthetic-refresh", expires_in: 3600, expires_at: tokenExpiry,
+    token_type: "bearer", user: { id, email: "synthetic@example.invalid", aud: "authenticated", role: "authenticated", user_metadata: {} },
+  })), evidence })
   for (const context of contexts) await context.close()
   try {
     const { unlinkSync } = await import("node:fs")

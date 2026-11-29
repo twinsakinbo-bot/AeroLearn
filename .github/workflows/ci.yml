@@ -103,6 +103,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: npm run test:integration:real
+      - run: node tests/e2e/retail-entitlements.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -113,5 +114,6 @@ jobs:
             docs/evidence/teaching/
             docs/evidence/ai-costs/
             docs/evidence/schools/
+            docs/evidence/retail/
       - run: npx --yes supabase@3.4.0 stop
         if: always()
