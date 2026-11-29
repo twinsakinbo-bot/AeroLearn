@@ -1,8 +1,10 @@
+import { withAiAuthorization } from "@/lib/ai-execution"
+import { denyProtectedLearner } from '@/lib/institutional/safeguards'
 import { NextResponse } from "next/server"
 import { aiKey, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
 
 import { getAdminAuth, getAdminDb } from "@/lib/db-admin"
-import { isProUser } from "@/lib/plan-access"
+import { isServerProUser } from "@/lib/server-plan-access"
 import { enforceAiRateLimit } from "@/lib/ai-rate-limit"
 
 /**
@@ -20,7 +22,7 @@ const MAX_QUESTION_CHARS = 2_000
 
 const apiKey = aiKey
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const authHeader = req.headers.get("authorization")
   if (!authHeader?.startsWith("Bearer ")) {
     return NextResponse.json({ error: "You need to be signed in." }, { status: 401 })
@@ -35,8 +37,10 @@ export async function POST(req: Request) {
   }
 
   try {
+    const blocked = await denyProtectedLearner(uid)
+    if (blocked) return blocked
     const profile = await getAdminDb().collection("users").doc(uid).get()
-    if (!isProUser(profile.data())) {
+    if (!await isServerProUser(uid, profile.data())) {
       return NextResponse.json(
         { error: "Essay grading is a Pro feature." },
         { status: 403 },
@@ -125,3 +129,5 @@ WAEC standard marking scheme, and reply in Markdown exactly in this shape:
   }
 }
 
+
+export const POST = withAiAuthorization("essay", handlePost)

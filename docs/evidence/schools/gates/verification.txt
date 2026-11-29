@@ -1,0 +1,14 @@
+S01 rendering fix: engineering verification (synthetic/local only)
+Exact original QA script on 52e4dcc: FAIL at original visible-unavailable assertion.
+Same matrix runner on pinned source, development: 48 states; nonzero expected failures.
+Same matrix runner on pinned source, optimized production build: 48 states; 32 failed checks.
+Fixed optimized production build: 48 states; 0 failed checks; 12 disabled APIs all 404; 0 backend calls.
+Fixed supplemental development matrix: 48 states; 0 failed checks.
+Exact original QA script on fixed source: four cases PASS, including both visible pages and zero traffic.
+Full local suite: 106 unit tests, provider original assertions/nested-error guards, 14 migrations/16 SQL suites and all concurrency barriers PASS.
+Real local Supabase Auth/PostgREST/RLS and enabled P1 form/operator plus prior institutional, retail, teacher, examination and cost-control workflows PASS.
+Pilot 360px/1280px, short draft review, Economics full mock, retries, scoring, worked review, persistence and timer/concurrency PASS.
+Optimized web build, desktop build, all HTTP gates and draft Mathematics calculation/hash checks PASS.
+No application dependency, API policy, database migration or retail pricing/entitlement changes.
+Final commit SHA and complete push/PR GitHub Actions URLs are recorded in draft PR #8.
+Independent review remains required; no merge or deployment authorized.

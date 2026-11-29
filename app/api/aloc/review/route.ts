@@ -1,3 +1,5 @@
+import { AiCostError } from "@/lib/ai-cost-core"
+import { withAiAuthorization } from "@/lib/ai-execution"
 import { NextResponse } from "next/server"
 
 import { aiKey, chatCompletion } from "@/lib/ai-provider"
@@ -6,7 +8,7 @@ import { parseAiJson } from "@/lib/ai-json"
 
 type Issue = { index: number; reason: string }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const gate = await requireSchedulerOrAdmin(request)
   if (!gate.ok) return gate.response
   if (!aiKey) return NextResponse.json({ error: "Set COARENA_API_KEY to review ALOC questions." }, { status: 503 })
@@ -41,6 +43,7 @@ export async function POST(request: Request) {
         parsed = parseAiJson(result.choices[0]?.message?.content || "") as { issues?: unknown } | null
         if (parsed && Array.isArray(parsed.issues)) break
       } catch (error) {
+      if (error instanceof AiCostError && !error.retryable) throw error
         if (!jsonMode) throw error
       }
     }
@@ -61,3 +64,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "AI review failed. Try again before importing." }, { status: 502 })
   }
 }
+
+export const POST = withAiAuthorization("question-review", handlePost)

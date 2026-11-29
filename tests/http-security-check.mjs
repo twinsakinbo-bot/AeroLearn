@@ -20,6 +20,9 @@ try {
   assert.ok(ready, 'Local production server did not start')
   const files = await readdir('app/api', { recursive: true })
   let checks = 0
+  let retailGateChecks = 0
+  let checkoutGateChecks = 0
+  let campaignGateChecks = 0
   const failures = []
   for (const file of files.filter(file => file.endsWith('route.ts'))) {
     const source = await readFile(`app/api/${file}`, 'utf8')
@@ -36,14 +39,34 @@ try {
           redirect: 'manual',
           signal: AbortSignal.timeout(5000),
         })
-        if (![401, 403].includes(response.status)) failures.push(`${method} ${path} (${token ? 'invalid' : 'missing'} token): ${response.status}`)
-        checks++
+        // New P2 route is deliberately closed before Auth when preview is off.
+        // Keep every existing route's 401/403 assertion unchanged. Real enabled
+        // P2 Auth/RLS is separately tested by retail-entitlements.mjs.
+        if (path === '/api/retail-learning') {
+          if(response.status!==404) failures.push(`${method} ${path}: disabled preview must return 404`)
+          retailGateChecks++
+        } else if (path.startsWith('/api/checkout')) {
+          if(response.status!==404) failures.push(`${method} ${path}: disabled checkout must return 404`)
+          checkoutGateChecks++
+        } else if (path === '/api/campaigns') {
+          if(response.status!==404) failures.push(`${method} ${path}: disabled campaigns must return 404`)
+          campaignGateChecks++
+        } else {
+          if (![401, 403].includes(response.status)) failures.push(`${method} ${path} (${token ? 'invalid' : 'missing'} token): ${response.status}`)
+          checks++
+        }
       }
     }
   }
   assert.deepEqual(failures, [], 'Protected endpoints must reject invalid sessions')
   assert.ok(checks >= 80, 'Route discovery missed protected endpoints')
+  assert.equal(retailGateChecks,4,'Discover both P2 methods with missing and invalid tokens')
+  assert.equal(checkoutGateChecks,8,'Discover both checkout methods and both receipt methods with missing and invalid tokens')
+  assert.equal(campaignGateChecks,4,'Discover both campaign methods with missing and invalid tokens')
+  console.log(`${campaignGateChecks} disabled campaign checks passed before Auth.`)
+  console.log(`${checkoutGateChecks} disabled checkout checks passed before Auth.`)
   console.log(`${checks} missing/invalid-token HTTP authorization checks passed.`)
+  console.log(`${retailGateChecks} disabled retail preview checks passed before Auth.`)
 } finally {
   server.kill('SIGTERM')
   await new Promise(resolve => { if (server.exitCode !== null) resolve(); else server.once('exit', resolve) })

@@ -40,6 +40,15 @@ const MAINTENANCE_GATED = ["/app", "/app/:path*", "/admin", "/admin/:path*"];
 
 const nextConfig = {
   reactStrictMode: true,
+  outputFileTracingIncludes: {
+    "/api/checkout/orders/*/receipt": [
+      "./lib/checkout/pdf-validation-worker.mjs",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.mjs",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "./node_modules/pdfjs-dist/standard_fonts/**/*",
+      "./node_modules/@napi-rs/canvas*/**/*",
+    ],
+  },
   async headers() {
     const security = [
       { key: "X-Content-Type-Options", value: "nosniff" },
@@ -57,6 +66,10 @@ const nextConfig = {
       { source: "/app/:path*", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }] },
       { source: "/admin/:path*", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+      { source: "/schools", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/schools/demo-requests", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/checkout/orders/:id/receipt", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; sandbox; frame-ancestors 'none'" }, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/institutional/demo-requests", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
   images: {

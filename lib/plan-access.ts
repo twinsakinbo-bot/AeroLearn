@@ -25,8 +25,13 @@ export function isProUser(profile: Profile | null | undefined, now = Date.now())
 
 /** A finite code must never replace permanent paid access. */
 export function hasPermanentPaidAccess(profile: Profile | null | undefined): boolean {
-  return Boolean(profile && isPaidPlan(profile.subscription) &&
+  return Boolean(profile && !isUnverifiedTrustPass(profile) && isPaidPlan(profile.subscription) &&
     (profile.subscription === "lifetime" || profile.proExpiresAt == null))
+}
+
+/** A historical marker on a purchased plan does not make it a Trust Pass. */
+export function isUnverifiedTrustPass(profile: Profile | null | undefined): boolean {
+  return Boolean(profile?.subscription === "pro" && profile.trustPassRequestId)
 }
 
 export type TrustPassDecision = "grant" | "invalid-receipt" | "already-pro" | "already-used"

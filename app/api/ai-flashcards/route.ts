@@ -1,3 +1,5 @@
+import { AiCostError } from "@/lib/ai-cost-core"
+import { withAiAuthorization } from "@/lib/ai-execution"
 /**
  * Turns a lesson's notes into a flashcard deck.
  *
@@ -102,7 +104,7 @@ async function ask(prompt: string, jsonMode: boolean): Promise<string> {
   return completion.choices[0]?.message?.content || ""
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
   const limited = await enforceAiRateLimit(gate.uid)
@@ -144,6 +146,7 @@ export async function POST(req: Request) {
       try {
         reply = await ask(prompt, jsonMode)
       } catch (error) {
+      if (error instanceof AiCostError && !error.retryable) throw error
         console.error(`ai-flashcards: Groq call failed (jsonMode=${jsonMode}):`, error)
         continue
       }
@@ -177,3 +180,5 @@ export async function POST(req: Request) {
     )
   }
 }
+
+export const POST = withAiAuthorization("flashcards", handlePost)
