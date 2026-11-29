@@ -31,7 +31,8 @@
       "feat/p0-c-teacher-dashboard": false,
       "feat/p0-d-ai-cost-controls": false,
       "feat/p1-school-partnership": false,
-      "feat/p2-a-retail-entitlements": false
+      "feat/p2-a-retail-entitlements": false,
+      "qa/independent-p2a-transactions-648fc22": false
     }
   }
 }
