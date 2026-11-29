@@ -1,3 +1,4 @@
+import { checkoutPreviewEnabled } from "@/lib/checkout/contracts";
 import LegacyUpgrade from "@/components/retail/legacy-upgrade";
 import { RetailPricing } from "@/components/retail/pricing";
 import {
@@ -25,7 +26,7 @@ export default async function UpgradePage() {
         </header>
         <RetailAccount />
         <AccessCodeDisclosure />
-        <RetailPricing plans={plans} showComparison={false} />
+        <RetailPricing plans={plans} showComparison={false} checkoutEnabled={checkoutPreviewEnabled()} />
       </div>
     );
   } catch {

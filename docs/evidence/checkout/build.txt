@@ -1,0 +1,165 @@
+   ▲ Next.js 15.5.29
+
+   Creating an optimized production build ...
+ ✓ (pwa) Compiling for server...
+ ✓ (pwa) Compiling for server...
+ ✓ (pwa) Compiling for client (static)...
+ ○ (pwa) Service worker: /workspace/AeroLearn/public/sw.js
+ ○ (pwa)   URL: /sw.js
+ ○ (pwa)   Scope: /
+ ✓ (pwa) Found a custom worker implementation at /workspace/AeroLearn/worker/index.js.
+ ✓ (pwa) Building the custom worker to /workspace/AeroLearn/public/worker-5654a1ccdba19138.js...
+ ○ (pwa) Custom runtimeCaching array found, using it instead of the default one.
+ ✓ Compiled successfully in 14.5s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/81) ...
+   Generating static pages (20/81)
+   Generating static pages (40/81)
+   Generating static pages (60/81)
+ ✓ Generating static pages (81/81)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                     Size  First Load JS
+┌ ○ /                                        9.85 kB         183 kB
+├ ○ /_not-found                                 1 kB         106 kB
+├ ○ /about                                     231 B         173 kB
+├ ○ /admin                                   5.75 kB         171 kB
+├ ○ /admin/aloc-sync                         6.89 kB         174 kB
+├ ○ /admin/automation                        5.83 kB         167 kB
+├ ○ /admin/curriculum                        6.22 kB         175 kB
+├ ○ /admin/lesson-editor                     8.08 kB         176 kB
+├ ○ /admin/lesson-generator                  6.56 kB         168 kB
+├ ○ /admin/lesson-importer                   8.62 kB         170 kB
+├ ○ /admin/licences                          7.87 kB         172 kB
+├ ƒ /admin/payments                          2.16 kB         165 kB
+├ ○ /admin/question-importer                 20.1 kB         194 kB
+├ ○ /admin/questions                         6.71 kB         176 kB
+├ ○ /admin/students                          5.32 kB         171 kB
+├ ○ /admin/subscriptions                     6.46 kB         175 kB
+├ ƒ /api/admin/automation                      283 B         105 kB
+├ ƒ /api/admin/licences                        283 B         105 kB
+├ ƒ /api/admin/subscriptions                   283 B         105 kB
+├ ƒ /api/ai-chat                               283 B         105 kB
+├ ƒ /api/ai-essay-grader                       283 B         105 kB
+├ ƒ /api/ai-flashcards                         283 B         105 kB
+├ ƒ /api/ai-quiz                               283 B         105 kB
+├ ƒ /api/ai-timetable                          283 B         105 kB
+├ ƒ /api/ai-tutor                              283 B         105 kB
+├ ƒ /api/aloc                                  283 B         105 kB
+├ ƒ /api/aloc/review                           283 B         105 kB
+├ ƒ /api/auth/delete-account                   283 B         105 kB
+├ ƒ /api/auth/reset-password                   283 B         105 kB
+├ ƒ /api/auth/signup                           283 B         105 kB
+├ ƒ /api/auth/verify-email                     283 B         105 kB
+├ ƒ /api/automation/aloc                       283 B         105 kB
+├ ƒ /api/automation/lessons                    283 B         105 kB
+├ ƒ /api/automation/status-email               283 B         105 kB
+├ ƒ /api/challenges/generate                   283 B         105 kB
+├ ƒ /api/check-classes                         283 B         105 kB
+├ ƒ /api/check-subjects                        283 B         105 kB
+├ ƒ /api/check-terms                           283 B         105 kB
+├ ƒ /api/checkout                              283 B         105 kB
+├ ƒ /api/checkout/orders/[id]/receipt          283 B         105 kB
+├ ƒ /api/contact                               283 B         105 kB
+├ ƒ /api/conversations/leave                   283 B         105 kB
+├ ƒ /api/demo-questions                        283 B         105 kB
+├ ƒ /api/email-drip                            283 B         105 kB
+├ ƒ /api/email/unsubscribe                     283 B         105 kB
+├ ƒ /api/friends                               283 B         105 kB
+├ ƒ /api/gamification/add-coins                283 B         105 kB
+├ ƒ /api/gamification/claim                    283 B         105 kB
+├ ƒ /api/gamification/login                    283 B         105 kB
+├ ƒ /api/gamification/reward                   283 B         105 kB
+├ ƒ /api/import-lessons                        283 B         105 kB
+├ ƒ /api/import-questions                      283 B         105 kB
+├ ƒ /api/institutional                         283 B         105 kB
+├ ƒ /api/institutional/ai-costs                283 B         105 kB
+├ ƒ /api/institutional/demo-requests           283 B         105 kB
+├ ƒ /api/institutional/licensing               283 B         105 kB
+├ ƒ /api/institutional/teaching                283 B         105 kB
+├ ƒ /api/lessons/generate-draft                283 B         105 kB
+├ ƒ /api/lessons/pipeline                      283 B         105 kB
+├ ƒ /api/lessons/video-search                  283 B         105 kB
+├ ƒ /api/licences/redeem                       283 B         105 kB
+├ ƒ /api/link-preview                          283 B         105 kB
+├ ƒ /api/migrate-classes                       283 B         105 kB
+├ ƒ /api/migrate-data                          283 B         105 kB
+├ ƒ /api/migrate-lessons                       283 B         105 kB
+├ ƒ /api/mock-exams                            283 B         105 kB
+├ ƒ /api/onboarding/welcome                    283 B         105 kB
+├ ƒ /api/parse-file                            283 B         105 kB
+├ ƒ /api/referral                              283 B         105 kB
+├ ƒ /api/retail-learning                       283 B         105 kB
+├ ƒ /api/schools/demo-requests                 283 B         105 kB
+├ ƒ /api/subscription/notify-receipt           283 B         105 kB
+├ ƒ /api/subscription/reminders                283 B         105 kB
+├ ƒ /api/subscription/trust-pass               283 B         105 kB
+├ ƒ /app                                     13.9 kB         179 kB
+├ ƒ /app/calculator                          6.12 kB         124 kB
+├ ƒ /app/challenges                          7.55 kB         176 kB
+├ ƒ /app/checkout                              175 B         163 kB
+├ ƒ /app/checkout/orders/[id]                  175 B         163 kB
+├ ƒ /app/community                           10.8 kB         176 kB
+├ ƒ /app/downloads                           5.75 kB         177 kB
+├ ƒ /app/essay-grader                        5.82 kB         218 kB
+├ ƒ /app/homework                            6.27 kB         172 kB
+├ ƒ /app/institutional                       7.28 kB         159 kB
+├ ƒ /app/institutional/activities            5.17 kB         154 kB
+├ ƒ /app/institutional/ai-costs              6.06 kB         155 kB
+├ ƒ /app/institutional/partnership           2.86 kB         188 kB
+├ ƒ /app/institutional/teacher               8.09 kB         160 kB
+├ ƒ /app/leaderboard                         5.54 kB         171 kB
+├ ƒ /app/learn                               6.65 kB         175 kB
+├ ƒ /app/learn/[id]                          9.83 kB         304 kB
+├ ƒ /app/messages                            13.9 kB         223 kB
+├ ƒ /app/mock-exams                            185 B         186 kB
+├ ƒ /app/notes                               6.87 kB         298 kB
+├ ƒ /app/pathways                               6 kB         158 kB
+├ ƒ /app/practice                               5 kB         191 kB
+├ ƒ /app/profile                             11.6 kB         180 kB
+├ ƒ /app/progress                            7.93 kB         177 kB
+├ ƒ /app/referral                            3.05 kB         108 kB
+├ ƒ /app/settings                            5.67 kB         174 kB
+├ ƒ /app/store                               8.25 kB         174 kB
+├ ƒ /app/timetable                            6.5 kB         172 kB
+├ ƒ /app/upgrade                             10.1 kB         182 kB
+├ ƒ /app/weak-topics                         6.22 kB         172 kB
+├ ○ /auth/action                             7.36 kB         174 kB
+├ ƒ /auth/callback                             283 B         105 kB
+├ ○ /auth/login                              7.93 kB         179 kB
+├ ○ /auth/signup                             4.97 kB         185 kB
+├ ○ /blog                                      231 B         173 kB
+├ ● /blog/[slug]                               231 B         173 kB
+├   ├ /blog/ace-jamb-mathematics-in-30-days
+├   ├ /blog/introducing-progress-analytics
+├   └ /blog/cbt-in-nigerian-schools
+├ ○ /careers                                   198 B         173 kB
+├ ○ /contact                                 2.08 kB         175 kB
+├ ○ /dashboard                               1.37 kB         106 kB
+├ ○ /download                                  231 B         173 kB
+├ ○ /download/thank-you                      1.21 kB         174 kB
+├ ○ /icon.svg                                    0 B            0 B
+├ ○ /legal/cookies                             231 B         173 kB
+├ ○ /legal/privacy                             231 B         173 kB
+├ ○ /legal/refunds                             231 B         173 kB
+├ ○ /legal/terms                               231 B         173 kB
+├ ○ /maintenance                               283 B         105 kB
+├ ○ /onboarding                              3.94 kB         184 kB
+├ ƒ /pricing                                   209 B         176 kB
+├ ○ /product/analytics                         231 B         173 kB
+├ ○ /product/learning                          231 B         173 kB
+├ ○ /product/practice                          231 B         173 kB
+├ ○ /robots.txt                                283 B         105 kB
+├ ƒ /schools                                 4.58 kB         128 kB
+└ ○ /sitemap.xml                               283 B         105 kB
++ First Load JS shared by all                 105 kB
+  ├ chunks/4696-a3f76f3dd11e75ba.js          48.4 kB
+  ├ chunks/4bd1b696-100b9d70ed4e49c1.js      54.2 kB
+  └ other shared chunks (total)              2.25 kB
+
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand

@@ -1,0 +1,193 @@
+{
+  "syntheticOnly": true,
+  "orders": [
+    {
+      "id": "470f95ae-b0fd-47ee-a901-bc10d0935b50",
+      "days": 7,
+      "amount": 800,
+      "status": "awaiting_payment",
+      "plan_id": "weekly",
+      "currency": "NGN",
+      "receipts": [],
+      "decisions": [],
+      "plan_name": "Pro Weekly",
+      "reference": "AL-470F95AEB0FD47EEA901BC10D0935B50",
+      "created_at": "2026-11-29T12:59:22.697985+00:00",
+      "submitted_at": null,
+      "catalog_version": 1,
+      "current_receipt": null,
+      "catalog_snapshot": {
+        "id": "weekly",
+        "days": 7,
+        "name": "Pro Weekly",
+        "amount": 800,
+        "ordinal": 1,
+        "mock_limit": 3,
+        "mock_period": "day",
+        "recommended": false,
+        "question_limit": 200
+      },
+      "payment_snapshot": {
+        "id": "3c91a854-11a5-4942-801c-fdd0fee7ea7b",
+        "bank_name": "Synthetic Test Bank",
+        "synthetic": true,
+        "created_at": "2026-11-29T12:59:22.649601+00:00",
+        "account_name": "Synthetic AeroLearn Checkout",
+        "account_number": "0000000000"
+      },
+      "rejection_reason": null,
+      "granted_expires_at": null,
+      "welcome_claimed_at": null
+    },
+    {
+      "id": "58330c51-a564-4e72-a2b3-44644c24d99e",
+      "days": 7,
+      "amount": 800,
+      "status": "approved",
+      "plan_id": "weekly",
+      "currency": "NGN",
+      "receipts": [
+        {
+          "id": "571777f7-6076-4dcd-8340-f82e6d595d6e",
+          "mime": "image/png",
+          "bytes": 14682,
+          "state": "ready",
+          "sha256": "453ac69d19ea166b4e372e1be04e3beb7f51e26d4aa5e76d166a3fb5d961023f",
+          "order_id": "58330c51-a564-4e72-a2b3-44644c24d99e",
+          "ready_at": "2026-11-29T12:59:23.244133+00:00",
+          "revision": 1,
+          "created_at": "2026-11-29T12:59:23.22266+00:00"
+        },
+        {
+          "id": "b4fa652c-e371-400b-904d-0062017d1949",
+          "mime": "application/pdf",
+          "bytes": 3322,
+          "state": "ready",
+          "sha256": "7335bd0b991d746ff4ca342799b8ec784470e4dfd1cbe86eb77d92fcf0325d9c",
+          "order_id": "58330c51-a564-4e72-a2b3-44644c24d99e",
+          "ready_at": "2026-11-29T12:59:24.934293+00:00",
+          "revision": 2,
+          "created_at": "2026-11-29T12:59:24.912672+00:00"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "5c221927-5c34-4bc8-ab13-02a56ba1adad",
+          "amount": null,
+          "reason": "Synthetic receipt is unreadable. Please replace it.",
+          "decision": "reject",
+          "order_id": "58330c51-a564-4e72-a2b3-44644c24d99e",
+          "created_at": "2026-11-29T12:59:23.825555+00:00",
+          "receipt_id": "571777f7-6076-4dcd-8340-f82e6d595d6e",
+          "reviewer_id": "a6d699ca-aafa-4b89-82b3-df8a8cb43502"
+        },
+        {
+          "id": "a82c2ad9-6d73-4b85-85dd-10b999e72ff2",
+          "amount": 800,
+          "reason": null,
+          "decision": "approve",
+          "order_id": "58330c51-a564-4e72-a2b3-44644c24d99e",
+          "created_at": "2026-11-29T12:59:24.985382+00:00",
+          "receipt_id": "b4fa652c-e371-400b-904d-0062017d1949",
+          "reviewer_id": "a6d699ca-aafa-4b89-82b3-df8a8cb43502"
+        }
+      ],
+      "plan_name": "Pro Weekly",
+      "reference": "AL-58330C51A5644E72A2B344644C24D99E",
+      "created_at": "2026-11-29T12:59:22.774031+00:00",
+      "submitted_at": "2026-11-29T12:59:24.948279+00:00",
+      "catalog_version": 1,
+      "current_receipt": "b4fa652c-e371-400b-904d-0062017d1949",
+      "catalog_snapshot": {
+        "id": "weekly",
+        "days": 7,
+        "name": "Pro Weekly",
+        "amount": 800,
+        "ordinal": 1,
+        "mock_limit": 3,
+        "mock_period": "day",
+        "recommended": false,
+        "question_limit": 200
+      },
+      "payment_snapshot": {
+        "id": "cca0445a-02e9-47ef-9ec4-40ee64ff761e",
+        "bank_name": "Synthetic Version Two",
+        "synthetic": true,
+        "created_at": "2026-11-29T12:59:22.741349+00:00",
+        "account_name": "Synthetic AeroLearn Checkout",
+        "account_number": "0000000000"
+      },
+      "rejection_reason": null,
+      "granted_expires_at": "2026-12-06T12:59:24.987539+00:00",
+      "welcome_claimed_at": null
+    },
+    {
+      "id": "24991c32-75b1-4538-b4f2-00be044702f3",
+      "days": 30,
+      "amount": 2500,
+      "status": "approved",
+      "plan_id": "monthly",
+      "currency": "NGN",
+      "receipts": [
+        {
+          "id": "7948028d-c638-4ed9-b21e-27ce2aeaa451",
+          "mime": "image/png",
+          "bytes": 14682,
+          "state": "ready",
+          "sha256": "453ac69d19ea166b4e372e1be04e3beb7f51e26d4aa5e76d166a3fb5d961023f",
+          "order_id": "24991c32-75b1-4538-b4f2-00be044702f3",
+          "ready_at": "2026-11-29T12:59:25.313871+00:00",
+          "revision": 1,
+          "created_at": "2026-11-29T12:59:25.295026+00:00"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "b31a45db-f185-404b-82fd-b2dd5ef689a5",
+          "amount": 2500,
+          "reason": null,
+          "decision": "approve",
+          "order_id": "24991c32-75b1-4538-b4f2-00be044702f3",
+          "created_at": "2026-11-29T12:59:25.336552+00:00",
+          "receipt_id": "7948028d-c638-4ed9-b21e-27ce2aeaa451",
+          "reviewer_id": "a6d699ca-aafa-4b89-82b3-df8a8cb43502"
+        }
+      ],
+      "plan_name": "Pro Monthly",
+      "reference": "AL-24991C3275B14538B4F200BE044702F3",
+      "created_at": "2026-11-29T12:59:25.26551+00:00",
+      "submitted_at": "2026-11-29T12:59:25.326872+00:00",
+      "catalog_version": 1,
+      "current_receipt": "7948028d-c638-4ed9-b21e-27ce2aeaa451",
+      "catalog_snapshot": {
+        "id": "monthly",
+        "days": 30,
+        "name": "Pro Monthly",
+        "amount": 2500,
+        "ordinal": 2,
+        "mock_limit": 3,
+        "mock_period": "day",
+        "recommended": false,
+        "question_limit": 200
+      },
+      "payment_snapshot": {
+        "id": "cca0445a-02e9-47ef-9ec4-40ee64ff761e",
+        "bank_name": "Synthetic Version Two",
+        "synthetic": true,
+        "created_at": "2026-11-29T12:59:22.741349+00:00",
+        "account_name": "Synthetic AeroLearn Checkout",
+        "account_number": "0000000000"
+      },
+      "rejection_reason": null,
+      "granted_expires_at": "2027-01-05T12:59:24.987539+00:00",
+      "welcome_claimed_at": null
+    }
+  ],
+  "preservedLearning": {
+    "coins": 27,
+    "xp": 23,
+    "inventory": [
+      "synthetic-keepsake"
+    ]
+  }
+}

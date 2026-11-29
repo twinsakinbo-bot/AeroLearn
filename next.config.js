@@ -59,6 +59,7 @@ const nextConfig = {
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
       { source: "/schools", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/schools/demo-requests", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/api/checkout/orders/:id/receipt", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; sandbox; frame-ancestors 'none'" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/institutional/demo-requests", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },

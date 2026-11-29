@@ -26,6 +26,7 @@ for test_file in tests/security-policies.sql tests/security-access.sql tests/pay
 done
 run_sql tests/retail-entitlement-provenance.sql
 run_sql tests/trust-pass-grants.sql
+run_sql tests/checkout-lifecycle.sql
 bash tests/institutional-concurrency.sh "$test_container"
 bash tests/invitation-rate-concurrency.sh "$test_container"
 node tests/profile-concurrency.mjs "$test_container"

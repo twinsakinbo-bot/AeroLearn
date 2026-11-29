@@ -104,6 +104,7 @@ jobs:
       - run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: npm run test:integration:real
       - run: node tests/e2e/retail-entitlements.mjs
+      - run: node tests/e2e/checkout.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -115,5 +116,6 @@ jobs:
             docs/evidence/ai-costs/
             docs/evidence/schools/
             docs/evidence/retail/
+            docs/evidence/checkout/
       - run: npx --yes supabase@3.4.0 stop
         if: always()
