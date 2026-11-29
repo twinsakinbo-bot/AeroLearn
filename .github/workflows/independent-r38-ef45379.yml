@@ -1,0 +1,48 @@
+name: Independent AeroLearn R38 targeted regression
+on:
+  push:
+    branches: [qa/independent-r38-ef45379]
+permissions:
+  contents: read
+jobs:
+  linux-local:
+    if: github.repository == 'twinsakinbo-bot/AeroLearn' && !github.event.deleted
+    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    env:
+      APP_SHA: ef4537931a10d6b4c1933b6f032b618416f33d5c
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify pinned application and QA-only difference
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD^)" = "$APP_SHA"
+          test "$(ls .github/workflows)" = independent-r38-ef45379.yml
+          jq -e '.git.deploymentEnabled."qa/independent-r38-ef45379" == false' vercel.json >/dev/null
+          git diff --exit-code "$APP_SHA" HEAD -- . ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/independent-r38-ef45379.yml' ':(exclude)tests/qa/independent-r38-ef45379.mjs' ':(exclude)vercel.json'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Start disposable Supabase
+        run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/supabase-start-private.log" 2>&1
+      - name: Independent real browser and loader status checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          group=qa_p2_ui
+          sudo groupadd "$group"
+          sudo usermod -a -G "$group" "$USER"
+          gid="$(getent group "$group" | cut -d: -f3)"
+          sudo iptables -I OUTPUT 1 -m owner --gid-owner "$gid" ! -o lo -j REJECT
+          sudo ip6tables -I OUTPUT 1 -m owner --gid-owner "$gid" ! -o lo -j REJECT
+          trap 'sudo iptables -D OUTPUT -m owner --gid-owner "$gid" ! -o lo -j REJECT; sudo ip6tables -D OUTPUT -m owner --gid-owner "$gid" ! -o lo -j REJECT' EXIT
+          sudo -u "$USER" -g "$group" -- env -i PATH="$PATH" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" QA_APP_SHA="$APP_SHA" NEXT_TELEMETRY_DISABLED=1 npm_config_offline=true node tests/qa/independent-r38-ef45379.mjs
+      - name: Stop disposable Supabase
+        if: always()
+        run: npx --yes supabase@3.4.0 stop > "$RUNNER_TEMP/supabase-stop-private.log" 2>&1
