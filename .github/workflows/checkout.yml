@@ -1,0 +1,43 @@
+name: Independent synthetic checkout QA
+on:
+  push:
+    branches:
+      - qa/independent-p2b-pr10-c911135-follow
+permissions:
+  contents: read
+jobs:
+  checkout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c911135047501f47434a2349d5245669a5ab9bf7
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin and prepare local-only candidate
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = 'c911135047501f47434a2349d5245669a5ab9bf7'
+          printf 'app=%s qa=%s\n' "$(git rev-parse HEAD)" "$(git -C .. rev-parse HEAD)"
+          test ! -e supabase/.temp/project-ref
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Start disposable local Supabase
+        working-directory: candidate
+        run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Check ordinary synthetic checkout journeys
+        working-directory: candidate
+        run: |
+          cp ../independent-checkout.mjs ./independent-checkout.mjs
+          xvfb-run -a node independent-checkout.mjs
+      - name: Stop disposable local database
+        if: always()
+        working-directory: candidate
+        run: npx --yes supabase@3.4.0 stop
