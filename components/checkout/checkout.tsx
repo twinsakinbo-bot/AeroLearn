@@ -1,4 +1,5 @@
 "use client";
+import { receiptScreeningText } from "@/lib/receipt-security/contracts";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -323,6 +324,9 @@ function CheckoutSession({
                 >
                   {statusText[order.status]}
                 </p>
+                {order.receipt_security?.required && (
+                  <p role="status" className="mt-3 text-body-sm">Synthetic quarantine: {receiptScreeningText(order.receipt_security.state)}. No real screening has occurred. Payment decisions remain blocked.</p>
+                )}
                 <dl className="mt-5 grid gap-4 text-body-sm sm:grid-cols-2">
                   <div>
                     <dt className="text-muted">Order created</dt>
@@ -339,9 +343,9 @@ function CheckoutSession({
                 </dl>
                 {order.status === "pending_verification" && (
                   <p className="mt-4 text-body-sm text-muted">
-                    Your receipt is safely stored and awaiting a payment
-                    administrator’s review. Refresh or sign in again using this
-                    order link to check its status.
+                    {order.receipt_security?.required
+                      ? "Your original remains in private quarantine. No real screening or payment decision is available in this synthetic preview."
+                      : "Your receipt is safely stored and awaiting a payment administrator’s review. Refresh or sign in again using this order link to check its status."}
                   </p>
                 )}
                 {order.status === "rejected" && (
@@ -395,6 +399,7 @@ function CheckoutSession({
                               identity={identity}
                               orderId={order.id}
                               receiptId={r.id}
+                              simulated={order.receipt_security?.required}
                             />
                           )}
                         </div>
@@ -741,7 +746,9 @@ function ReceiptUpload({
               <X size={18} />
             </button>
           </div>
-          {file.type === "application/pdf" ? (
+          {order.receipt_security?.required ? (
+            <p role="status">Original preview withheld during quarantine. Any later simulated fixture is not a rendered receipt or malware-screening result.</p>
+          ) : file.type === "application/pdf" ? (
             <>
               <p className="mb-2 flex items-center gap-2 text-body-sm">
                 <FileText size={18} />
@@ -787,8 +794,9 @@ function ReceiptUpload({
         <ArrowRight size={17} />
       </button>
       <p className="mt-3 text-caption text-muted">
-        Your access changes only after an administrator confirms the bank
-        transaction.
+        {order.receipt_security?.required
+          ? "Synthetic quarantine only. No real screening is available; payment decisions remain blocked."
+          : "Your access changes only after an administrator confirms the bank transaction."}
       </p>
     </form>
   );
@@ -797,10 +805,12 @@ export function ReceiptDownload({
   identity,
   orderId,
   receiptId,
+  simulated = false,
 }: {
   identity: CheckoutIdentity;
   orderId: string;
   receiptId: string;
+  simulated?: boolean;
 }) {
   const [error, setError] = useState("");
   async function download() {
@@ -816,12 +826,14 @@ export function ReceiptDownload({
         },
       );
       if (!r.ok) throw Error("Receipt unavailable. Try again.");
+      if (r.headers.has("X-Receipt-Screening") && !simulated)
+        throw Error("Simulated fixture only; this is not a rendered receipt or malware-screening result. Use the labeled synthetic fixture API for review.");
       const blob = await r.blob();
       if (!identity.current()) return;
       const url = URL.createObjectURL(blob),
         a = document.createElement("a");
       a.href = url;
-      a.download = "receipt";
+      a.download = simulated ? "SIMULATED-NOT-A-RECEIPT.png" : "receipt";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
@@ -836,8 +848,9 @@ export function ReceiptDownload({
         className="link-inline text-body-sm"
         onClick={() => void download()}
       >
-        Download private receipt
+        {simulated ? "Download simulated fixture (not receipt)" : "Download private receipt"}
       </button>
+      {simulated && <p className="text-caption">Fixture preview only, not malware screening or a rendering of your receipt.</p>}
       {error && (
         <p role="alert" className="text-caption text-danger">
           {error}

@@ -14,6 +14,9 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/institutional/contracts";
 import { enforceSharedRateLimit } from "@/lib/shared-rate-limit";
 import { ReceiptValidationUnavailable } from "@/lib/checkout/pdf-validation";
+import { quarantineUpload, QuarantineInputFailure } from "@/lib/receipt-security/server";
+import { receiptSecurityEnabled, SIMULATED_NOTICE } from "@/lib/receipt-security/contracts";
+import { createHash } from "node:crypto";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(
@@ -43,8 +46,17 @@ export async function POST(
   );
   if (globalLimit) return globalLimit;
   try {
-    await checkoutCommand(gate.uid, "get", id);
+    const order = await checkoutCommand(gate.uid, "get", id);
+    if (order.receipt_security?.required) {
+      if (!receiptSecurityEnabled())
+        return checkoutReply({ error: "Receipt processing is paused. Quarantine access remains protected." }, 503);
+      return checkoutReply(await quarantineUpload(request, gate.uid, id, receiptId));
+    }
+    if (receiptSecurityEnabled())
+      return checkoutReply({ error: "Explicit synthetic foundation enrollment is required." }, 403);
   } catch (e) {
+    if (e instanceof QuarantineInputFailure)
+      return checkoutReply({ error: e.message }, e.status);
     return checkoutFailure(e);
   }
   let bytes: Buffer, info: Awaited<ReturnType<typeof validateReceipt>>;
@@ -116,15 +128,21 @@ export async function GET(
     const r = await checkoutCommand(gate.uid, "receipt_read", id, {
       receiptId,
     });
+    if (r.simulated && !receiptSecurityEnabled())
+      return checkoutReply({ error: "Synthetic fixture access is paused." }, 503);
     const download = await getSupabaseAdmin()
-      .storage.from("checkout-receipts")
+      .storage.from(r.bucket || "checkout-receipts")
       .download(r.path);
     if (download.error || !download.data) throw Error("storage");
-    return new Response(download.data, {
+    const bytes = Buffer.from(await download.data.arrayBuffer());
+    if (bytes.length !== r.bytes || createHash("sha256").update(bytes).digest("hex") !== r.sha256)
+      throw Error("Receipt digest mismatch");
+    return new Response(bytes, {
       headers: {
         "Content-Type": r.mime,
         "Content-Length": String(r.bytes),
-        "Content-Disposition": `attachment; filename="receipt-${r.revision}.${r.mime === "application/pdf" ? "pdf" : r.mime.split("/")[1]}"`,
+        "Content-Disposition": `attachment; filename="${r.simulated ? "SIMULATED-NOT-A-RECEIPT" : "receipt"}-${r.revision}.${r.mime === "application/pdf" ? "pdf" : r.mime.split("/")[1]}"`,
+        ...(r.simulated ? { "X-Receipt-Screening": SIMULATED_NOTICE } : {}),
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; sandbox",

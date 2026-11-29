@@ -41,6 +41,7 @@ export type CheckoutReceipt = {
   created_at: string;
 };
 export type CheckoutOrder = {
+  receipt_security?: { required: boolean; simulated: true; approvalsBlocked: true; state: string };
   id: string;
   reference: string;
   plan_id: string;
