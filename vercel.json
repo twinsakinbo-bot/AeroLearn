@@ -1,40 +1,7 @@
 {
-  "crons": [
-    {
-      "path": "/api/email-drip",
-      "schedule": "0 9 * * *"
-    },
-    {
-      "path": "/api/challenges/generate",
-      "schedule": "0 0 * * 1"
-    },
-    {
-      "path": "/api/automation/lessons",
-      "schedule": "0 23 * * *"
-    },
-    {
-      "path": "/api/automation/aloc",
-      "schedule": "0 23 * * *"
-    },
-    {
-      "path": "/api/automation/status-email",
-      "schedule": "0 23 * * *"
-    }
-  ],
   "git": {
     "deploymentEnabled": {
-      "feat/institutional-mvp": false,
-      "feat/waec-pilot-readiness": false,
-      "integration/p0-a-waec-staging": false,
-      "security/p0-a-assessment-hardening": false,
-      "feat/p0-b-institutional-licensing": false,
-      "feat/p0-c-teacher-dashboard": false,
-      "feat/p0-d-ai-cost-controls": false,
-      "feat/p1-school-partnership": false,
-      "feat/p2-a-retail-entitlements": false,
-      "feat/p2-b-secure-checkout": false,
-      "feat/p2-c-promotional-campaigns": false,
-      "feat/p3-a1-receipt-security-foundations": false
+      "qa/independent-p3-a1-25d20def": false
     }
   }
 }

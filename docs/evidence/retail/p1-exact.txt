@@ -1,5 +1,0 @@
-P1 GATE PASS preview flag absent | API 404/404/404; browser 200/200 rendered unavailable, no P1 form or queue UI, zero backend traffic and external requests blocked.
-P1 GATE PASS dry-run mode absent | API 404/404/404; browser 200/200 rendered unavailable, no P1 form or queue UI, zero backend traffic and external requests blocked.
-P1 GATE PASS live mode requested (not enabled) | API 404/404/404; browser 200/200 rendered unavailable, no P1 form or queue UI, zero backend traffic and external requests blocked.
-P1 GATE PASS production marker emulated (local only) | API 404/404/404; browser 200/200 rendered unavailable, no P1 form or queue UI, zero backend traffic and external requests blocked.
-P1 PASS S01 | Four independent loopback closed-gate cases. Three APIs 404 each; both pages render not-found, no preview content or private queue, zero calls to backend spy. Streaming metadata is not displayed page content.
