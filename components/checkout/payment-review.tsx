@@ -1,4 +1,5 @@
 "use client";
+import { receiptScreeningText } from "@/lib/receipt-security/contracts";
 import {
   useCallback,
   useEffect,
@@ -176,11 +177,15 @@ function ReviewOrder({
                 identity={identity}
                 orderId={order.id}
                 receiptId={r.id}
+                simulated={order.receipt_security?.required}
               />
             </li>
           ))}
       </ul>
-      {order.status === "pending_verification" && (
+      {order.receipt_security?.required && (
+        <p role="status" className="mt-4 text-body-sm">Synthetic screening foundation: {receiptScreeningText(order.receipt_security.state)}. Simulated fixtures are not malware screening. Payment decisions remain blocked.</p>
+      )}
+      {order.status === "pending_verification" && !order.receipt_security?.required && (
         <form onSubmit={submit} className="mt-5 space-y-4">
           <label className="block">
             Decision

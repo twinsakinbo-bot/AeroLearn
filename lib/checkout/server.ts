@@ -54,25 +54,4 @@ export function checkoutFailure(error: unknown) {
           : 503,
   );
 }
-export async function boundedBody(
-  request: Request,
-  max: number,
-): Promise<Buffer> {
-  if (Number(request.headers.get("content-length")) > max)
-    throw new Error("too-large");
-  const reader = request.body?.getReader();
-  if (!reader) throw new Error("empty");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      throw new Error("too-large");
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks);
-}
+export { boundedBody } from "./bounded-body";

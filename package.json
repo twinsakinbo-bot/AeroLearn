@@ -26,7 +26,9 @@
     "test:pilot:e2e": "node tests/e2e/mock-workflow.mjs",
     "test:checkout:e2e": "node tests/e2e/checkout.mjs",
     "test:integration:real": "node tests/e2e/real-supabase-integration.mjs",
-    "test:campaigns:e2e": "node tests/e2e/campaigns.mjs"
+    "test:campaigns:e2e": "node tests/e2e/campaigns.mjs",
+    "test:receipt-security:db": "bash tests/run-receipt-security-db.sh",
+    "test:receipt-security:e2e": "node --import tsx tests/e2e/receipt-security.mjs"
   },
   "dependencies": {
     "@ducanh2912/next-pwa": "^10.2.9",

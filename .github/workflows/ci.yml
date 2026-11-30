@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: 22
       - run: bash tests/run-database-tests.sh
+      - run: npm run test:receipt-security:db
 
   web:
     runs-on: ubuntu-latest
@@ -106,6 +107,7 @@ jobs:
       - run: node tests/e2e/retail-entitlements.mjs
       - run: node tests/e2e/checkout.mjs
       - run: npm run test:campaigns:e2e
+      - run: npm run test:receipt-security:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -119,5 +121,6 @@ jobs:
             docs/evidence/retail/
             docs/evidence/checkout/
             docs/evidence/campaigns/
+            docs/evidence/receipt-security/
       - run: npx --yes supabase@3.4.0 stop
         if: always()

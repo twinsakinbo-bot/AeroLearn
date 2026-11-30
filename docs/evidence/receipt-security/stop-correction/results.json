@@ -1,0 +1,32 @@
+{
+  "baseline": "c869f1df4854f4a823e9d3504e51d0d9fe54d80b",
+  "sourceContentSha256": "5cfeb0e7405e721a1818c4ad9e1846e9fcf1b6b4d601015f9841756823147b82",
+  "checks": [
+    "verified Auth and sticky foundation metadata",
+    "quarantine selection withholds untrusted source preview",
+    "oversized and unsupported uploads are refused before reservation",
+    "unparsed original is quarantined with exact digest; pending bytes cannot be downloaded",
+    "retry retains one revision and budget debit; changed original rejected",
+    "public RPC and direct Storage bypasses denied",
+    "simulated verdict and watermarked derivative have immutable provenance; no approval",
+    "synthetic browser status is explicit, responsive and review cannot offer approval",
+    "retry bodies consume separate shared ingress allowance",
+    "database emergency stop alone blocks fixture delivery without restarting or reconfiguring the app",
+    "server flag-off independently blocks fixture access with database controls enabled"
+  ],
+  "simulatedOnly": true,
+  "actualMalwareScreening": false,
+  "productionParserIsolation": false,
+  "financialDecisions": 0,
+  "externalBrowserRequests": [],
+  "pageErrors": [],
+  "openReleaseGates": [
+    "R38",
+    "L01",
+    "L09",
+    "L10",
+    "receipt quarantine/sanitization/malware screening",
+    "hard parser isolation",
+    "production-scale shared abuse/resource limits"
+  ]
+}
