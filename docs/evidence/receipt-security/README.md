@@ -2,6 +2,8 @@
 
 Baseline: `c869f1df4854f4a823e9d3504e51d0d9fe54d80b`. Feature: `feat/p3-a1-receipt-security-foundations`.
 
+The files below retain the original engineering evidence for candidate `25d20defb24a6fd967571c02be5cb3cfdb5ae9ee`. They do not establish database-stop-only delivery denial. See the [A1-10 correction and fresh evidence](stop-correction/README.md); the original independent failure is preserved there, and A1-07 remains partial.
+
 **Local synthetic implementation verification only. No actual malware screening, sanitization, receipt rendering, production parser isolation or financial activation.** The watermarked output is a known fixed PNG fixture, not a processed original. Simulated verdicts cannot authorize payment decisions. No new infrastructure or paid service was provisioned.
 
 | Evidence | Observed scope |

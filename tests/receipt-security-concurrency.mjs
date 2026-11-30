@@ -67,4 +67,15 @@ await pair('stop fences late publication',call(12,'stop'),call(12,'verdict',a.id
 assert.equal(sql("select count(*) from receipt_security_private.verdicts"),'0');
 assert.equal(sql("select count(*) from receipt_security_private.body_reads where state='active'"),'0');
 assert.equal(sql("select count(*) from retail_private.core_grants where checkout_order_id is not null"),'0');
-console.log('P3-A1: ten deterministic concurrency barriers passed; no financial activation.');
+// Define the in-flight boundary using the unchanged control-row mutex: an
+// admitted read may finish; a read waiting behind stop must fail after commit.
+sql('update receipt_security_private.controls set uploads_enabled=true,processing_enabled=true,fixtures_enabled=true;');
+const cleared=JSON.parse(sql(call(12,'lease')));
+sql(call(12,'verdict',cleared.id,{leaseToken:cleared.lease_token,generation:cleared.generation,result:'simulated_clear',originalSha256:cleared.sha256,derivativeSha256:'c9bde0e09c7acf8c95f3b99be4b8c991c9508d64b6ec89b45cb0f208bdf5b511',derivativeBytes:8820}));
+const read=`select public.checkout_command('${cleared.user_id}','receipt_read','${cleared.order_id}','${JSON.stringify({receiptId:cleared.id})}');`;
+await pair('admitted fixture read precedes stop',read,call(12,'stop'),false);
+sql('update receipt_security_private.controls set uploads_enabled=true,processing_enabled=true,fixtures_enabled=true;');
+await pair('stop denies waiting fixture read',call(12,'stop'),read,true,'55000');
+assert.equal(sql('select count(*) from receipt_security_private.verdicts'),'1');
+assert.equal(sql('select count(*) from receipt_security_private.derivatives'),'1');
+console.log('P3-A1: twelve deterministic concurrency barriers passed; no financial activation.');

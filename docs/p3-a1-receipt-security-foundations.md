@@ -71,7 +71,7 @@ All criteria below concern **P3-A1 local implementation verification**, not inde
 | F04 | Sticky enrollment; no rollback/un-enrollment escape to original or legacy paths | SQL and flag-off HTTP |
 | F05 | Reserve bytes and account/order/ID before upload; bounded size/deadline; no parser invocation | unit/SQL, real HTTP opaque fixture |
 | F06 | Original SHA/size recorded, immutable object/revision, identical lost-response retry; conflicting retry rejected | SQL and real Storage/HTTP digest comparison |
-| F07 | Pending/rejected/failed/stale-policy content unavailable; no raw or signed-URL fallback | SQL and authenticated HTTP |
+| F07 | Pending/rejected/failed/stale-policy content and database-stopped fixture reads unavailable; no raw or signed-URL fallback | SQL and authenticated HTTP |
 | F08 | Explicit simulated-only policy/verdict; known watermarked output, original/derivative digest provenance | unit, SQL and real fixture download |
 | F09 | Append-only versioned verdicts; no in-place replacement; exact replay recovers publication without another verdict | SQL and real Storage replay |
 | F10 | Simulated result cannot authorize approve/reject or create a grant/decision | SQL and authenticated HTTP; unchanged profile |
@@ -80,7 +80,7 @@ All criteria below concern **P3-A1 local implementation verification**, not inde
 | F13 | Token/owner/generation/policy-bound leases, bounded heartbeat, late completion fenced after expiry/recovery/stop | SQL and barrier |
 | F14 | Upload expiry is audited; processing retries bounded; unfinalized originals cannot be retried as finalized jobs | SQL |
 | F15 | Legacy direct Storage/compatibility-row/approval/Trust Pass/notification escapes closed within enrolled scope | SQL/RLS and real HTTP/Storage |
-| F16 | Stop new work without deleting originals, decisions, ledgers, profiles or independent rights | SQL snapshot and HTTP rollback |
+| F16 | Database stop alone closes new protected read admissions with unchanged app configuration, preserving originals, derivatives, verdicts, financial/learning history and existing rights; admitted reads may finish | SQL ordering barriers and authenticated stop-only snapshots, separately from flag-off |
 | F17 | Student/admin states and fixture download explicitly labeled; no source preview or approval control; narrow layout usable | authenticated Chromium 360/1280 and screenshots |
 | F18 | Existing financial regression assertions pass unchanged; prior acceptance files untouched | dedicated SQL suite; repository diff |
 | F19 | No secrets/raw content/tokens in new evidence or application logging; no external browser requests/page errors | test output and source review; not a blanket hosted telemetry certification |
@@ -89,7 +89,7 @@ All criteria below concern **P3-A1 local implementation verification**, not inde
 ## Reproduction and evidence
 
 - `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
-- `npm run test:receipt-security:db`: fresh disposable PostgreSQL, every migration, unchanged payment/checkout/licence regressions, new foundation SQL suite and ten explicit PostgreSQL lock barriers. No hosted credentials or published ports. This is not Auth/Storage HTTP evidence.
+- `npm run test:receipt-security:db`: fresh disposable PostgreSQL, every migration, unchanged payment/checkout/licence regressions, new foundation SQL suite and twelve explicit PostgreSQL lock barriers. No hosted credentials or published ports. This is not Auth/Storage HTTP evidence.
 - With the already established disposable Supabase (`127.0.0.1:59321`, DB `127.0.0.1:59322`) run `npm run test:receipt-security:e2e` (it builds its own optimized application with the pinned local public configuration). The runner rejects hosted links and inherited application env files, creates reserved-domain synthetic users, exercises real Auth/JWT/Storage/Next/Chromium at `127.0.0.1:4341`, and uses only explicit simulated fixtures. It does not invoke R38/L01/L09/L10 independent gate scripts. Stop the local backend **with backup preserved** afterward; do not disable immutable-history triggers for teardown.
 - `RECEIPT_E2E_DEV=1` selects a local development build for diagnosing only; optimized verification is recorded separately.
 - Evidence: [`evidence/receipt-security/README.md`](evidence/receipt-security/README.md). Runtime source digests exclude evidence to avoid self-reference; final commit CI identifies the exact delivered revision.
@@ -97,5 +97,15 @@ All criteria below concern **P3-A1 local implementation verification**, not inde
 ## Operational rollback and limitations
 
 Owner-controlled local rollback uses the existing service-only fixture command `stop` with an authorized synthetic operator (or direct owner maintenance disabling uploads/processing and fencing active leases). It preserves scope enrollment, originals, byte counters, verdicts, derivatives and all prior financial/learning records. Keep the security migration, guarded wrappers and restrictive policies installed. Turning off the server flag returns unavailable for fixture downloads/uploads and does not select the old original path. Do not roll back to pre-security application/database versions for protected data. No destructive down migration is supplied.
+
+### Emergency-stop delivery guarantee (A1-10 correction)
+
+The database `stop` command alone disables subsequent **protected fixture read admissions**, uploads and processing, with the server feature flag still enabled and the same application process running. `receipt_read` requires the existing singleton controls row with uploads, processing and fixtures all enabled. Missing controls or pausing any of these closes delivery with SQLSTATE `55000` / HTTP **503** after normal authentication/ownership checks. Other authorization errors retain their existing status. Sticky enrollment, legacy barriers and payment-decision denial remain installed; a stopped protected read never falls back to an original or legacy URL.
+
+Read authorization and stop use the **same unchanged control-row lock**. The guarantee begins when the stop transaction **commits**, not when it is requested. A read admitted before stop acquires that lock may finish its Storage fetch/HTTP response after stop commits. A read waiting behind stop, or started after stop completes, fails closed. P3-A1 does not cancel already-admitted downloads, terminate network sockets, or recall downloaded bytes. Responses remain private/no-store, with no signed URL. This is an admission guarantee, not a promise of zero response bytes after the stop timestamp. Owner maintenance that deliberately re-enables the database controls permits fixture admission again; restarting the app or changing its flag alone does not do so. Server flag-off remains a separate tested barrier.
+
+Stop retains original/derivative bytes and metadata, immutable verdicts, all financial records, seeded learning history, existing entitlements and sticky protection; its existing job-fencing/audit behavior is unchanged. New engineering tests cover both lock orderings and database-stop-only HTTP **200 → stop → 503**, with no app restart/configuration change, plus separate flag-off with database controls enabled.
+
+Independent **A1-10 remains a recorded failure** against `25d20defb24a6fd967571c02be5cb3cfdb5ae9ee`, QA commit `da15ddb2f436be8f9c60bb238a7c16f09351ad5c`: [original failed run/job](https://github.com/twinsakinbo-bot/AeroLearn/actions/runs/46338255018/job/141583519420). The earlier engineering regression combined database stop and server flag-off and did not establish this contract. This correction supplies engineering evidence for independent review; it does not rewrite that failed result. **A1-07 remains partial**, with no confirmed application defect; serialization/capacity controls are unchanged. See [correction evidence](evidence/receipt-security/stop-correction/README.md).
 
 No VPS, scanner, container isolation, signature updates, external service, hosted changes, retention job, finance-policy implementation or new production route is included. Shared controls are foundations, not tested production capacity. Physical devices, actual assistive technology, Windows/hosted acceptance, curriculum/rights, consent and commercial decisions remain outstanding. Dan and OpenBot must independently review this draft before a fresh owner integration decision. P3-A2 and every release/activation action remain unauthorized.

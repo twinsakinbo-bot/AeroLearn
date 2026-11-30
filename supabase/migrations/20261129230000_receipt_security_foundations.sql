@@ -140,6 +140,9 @@ declare owner uuid;a receipt_security_private.assets%rowtype;v receipt_security_
   if p_action in ('reserve_receipt','finish_receipt') then raise exception 'Quarantine bridge required' using errcode='55000';end if;
   if p_action='review' then raise exception 'Simulated screening never authorizes payment decisions' using errcode='55000';end if;
   if p_action='receipt_read' then
+   -- The existing control-row lock orders read admission against emergency stop.
+   if not exists(select 1 from receipt_security_private.controls where id and uploads_enabled and processing_enabled and fixtures_enabled) then
+    raise exception 'Synthetic fixture delivery is paused' using errcode='55000';end if;
    select * into a from receipt_security_private.assets where id=(p_payload->>'receiptId')::uuid and order_id=p_order;
    select * into v from receipt_security_private.verdicts where asset_id=a.id order by version desc limit 1;
    select * into d from receipt_security_private.derivatives where id=v.id;

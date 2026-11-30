@@ -136,8 +136,41 @@ try{
   assert.equal((await upload(order,rid)).status,429,'An existing receipt ID cannot bypass the byte allowance');
   assert.equal((await q("select count(*)::int n from receipt_security_private.body_reads where user_id=$1 and state='active'",[actors.buyer.id])).rows[0].n,0);
  });
- await check('rollback and disabled server switch never restore original or payment access',async()=>{
-  await security('stop');await stop();await start({RECEIPT_SECURITY_FOUNDATIONS_ENABLED:'false'});
+ await check('database emergency stop alone blocks fixture delivery without restarting or reconfiguring the app',async()=>{
+  const runtime=app;
+  const read=actor=>request(actor,`/api/checkout/orders/${order}/receipt?revision=${rid}`);
+  assert.equal((await read('buyer')).status,200,'Known simulated fixture is available before stop');
+  // Seed explicit pre-existing synthetic learning/access rights; no receipt decision.
+  await q("insert into retail_private.lesson_history values($1,$2)",[actors.buyer.id,'synthetic-stop-history-'+randomUUID()]);
+  await q("insert into retail_private.core_grants(user_id,plan_id,starts_at,expires_at,source) values($1,'monthly',now()-interval '1 day',now()+interval '1 day','synthetic_preview')",[actors.buyer.id]);
+  const snapshot=async()=>{
+   const result={};
+   for(const table of ['checkout_private.orders','checkout_private.receipts','checkout_private.decisions','checkout_private.bank_transactions','checkout_private.events','retail_private.core_grants','retail_private.lesson_history','receipt_security_private.accounts','receipt_security_private.verdicts','receipt_security_private.derivatives'])
+    result[table]=(await q(`select coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text),'[]'::jsonb) data from ${table} t`)).rows[0].data;
+   result.profile=(await q('select data from public.users where id=$1',[actors.buyer.id])).rows[0].data;
+   return result;
+  };
+  const preserved=await snapshot();
+  const asset=(await q('select path,sha256 from receipt_security_private.assets where id=$1',[rid])).rows[0];
+  const derivative=(await q('select path from receipt_security_private.derivatives where asset_id=$1',[rid])).rows[0];
+  await security('stop');
+  assert.equal(app,runtime);assert.equal(app.exitCode,null,'Same feature-enabled application process stays running');
+  assert.equal((await read('buyer')).status,503,'Database stop alone denies buyer fixture delivery');
+  assert.equal((await read('operator')).status,503,'Database stop alone denies operator fixture delivery');
+  assert.equal((await upload(order,randomUUID())).status,503);
+  assert.equal((await command('operator','review',order,{receiptId:rid,decisionId:randomUUID(),decision:'approve',verifiedAmount:800,transactionReference:'synthetic-stopped'})).status,503);
+  assert.equal(ok(await admin.rpc('receipt_security_legacy_status',{p_actor:actors.buyer.id})),true);
+  assert.equal((await request('buyer','/api/subscription/notify-receipt',{requestId:'synthetic-stopped'})).status,409);
+  assert.ok((await actors.buyer.client.storage.from('checkout-receipts').download(asset.path)).error);
+  assert.ok((await actors.buyer.client.storage.from('receipts').upload(actors.buyer.id+'/stopped.png',fixture,{contentType:'image/png'})).error);
+  assert.deepEqual(Buffer.from(await ok(await admin.storage.from('checkout-receipts').download(asset.path)).arrayBuffer()),opaqueFixture);
+  assert.deepEqual(Buffer.from(await ok(await admin.storage.from('receipt-safe-fixtures').download(derivative.path)).arrayBuffer()),fixture);
+  assert.deepEqual(await snapshot(),preserved,'Stop and denied reads preserve records, learning history and existing access rights');
+ });
+ await check('server flag-off independently blocks fixture access with database controls enabled',async()=>{
+  await q('update receipt_security_private.controls set uploads_enabled=true,processing_enabled=true,fixtures_enabled=true');
+  assert.equal((await request('buyer',`/api/checkout/orders/${order}/receipt?revision=${rid}`)).status,200,'Test setup re-enables database delivery before independent flag-off');
+  await stop();await start({RECEIPT_SECURITY_FOUNDATIONS_ENABLED:'false'});
   assert.equal((await request('buyer',`/api/checkout/orders/${order}/receipt?revision=${rid}`)).status,503);
   assert.equal((await upload(order,randomUUID())).status,503);
   const profile=(await q('select data from public.users where id=$1',[actors.buyer.id])).rows[0].data;assert.deepEqual(profile,before);
