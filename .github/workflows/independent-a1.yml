@@ -57,21 +57,39 @@ jobs:
           mv "$tmp/harness.mjs" "$tmp/app/a1-runtime.mjs"
           touch "$tmp/report.txt"
           sudo chown -R a1runner:a1runner "$tmp"
-          sudo chmod 0600 "$tmp/supabase.json"
+          sudo chmod 0600 "$tmp/supabase.json" "$tmp/report.txt"
           uid="$(id -u a1runner)"
-          run_local() {
-            sudo -u a1runner env -i PATH="$PATH" HOME="$tmp/home" CI=true PLAYWRIGHT_BROWSERS_PATH="$tmp/playwright" A1_LOCAL_CONFIG="$tmp/supabase.json" A1_REPORT="$tmp/report.txt" node a1-runtime.mjs "$@"
+          node_bin="$(command -v node)"
+          as_test() {
+            ( cd / && sudo -u a1runner -- /usr/bin/env -i PATH="$PATH" HOME="$tmp/home" CI=true PLAYWRIGHT_BROWSERS_PATH="$tmp/playwright" A1_LOCAL_CONFIG="$tmp/supabase.json" A1_REPORT="$tmp/report.txt" /bin/bash -euc 'cd -- "$1"; shift; exec "$@"' a1-wrapper "$tmp/app" "$@" )
           }
-          cd "$tmp/app"
-          run_local --build
+          test "$(stat -c '%a:%u' "$tmp")" = "700:$uid"
+          test ! -x "$tmp"
+          as_test /bin/bash -euc '
+            test "$(id -u)" = "$1"
+            test "$(pwd -P)" = "$2"
+            test -r a1-runtime.mjs
+            test -r node_modules/next/dist/bin/next
+            test -x "$3"
+            "$3" --check a1-runtime.mjs
+            test -r "$A1_LOCAL_CONFIG"
+            test -r "$A1_REPORT"
+            test -w "$A1_REPORT"
+            "$3" -e "require(\"node:fs\").accessSync(require(\"@playwright/test\").chromium.executablePath(), require(\"node:fs\").constants.X_OK)"
+            printf "%s\n" a1-report-probe > "$A1_REPORT"
+          ' a1-preflight "$uid" "$tmp/app" "$node_bin"
+          test "$(as_test /bin/cat -- "$tmp/report.txt")" = a1-report-probe
+          as_test /bin/bash -euc ': > "$A1_REPORT"'
+          printf 'QA wrapper preflight passed: isolated traversal, executable access and private report retrieval.\n' | tee -a "$GITHUB_STEP_SUMMARY"
+          as_test "$node_bin" a1-runtime.mjs --build
           sudo iptables -I OUTPUT 1 -m owner --uid-owner "$uid" ! -d 127.0.0.0/8 -j REJECT
           sudo ip6tables -I OUTPUT 1 -m owner --uid-owner "$uid" ! -d ::1/128 -j REJECT
           sudo iptables -C OUTPUT -m owner --uid-owner "$uid" ! -d 127.0.0.0/8 -j REJECT
           sudo ip6tables -C OUTPUT -m owner --uid-owner "$uid" ! -d ::1/128 -j REJECT
           printf 'Runtime UID outbound traffic restricted to IPv4/IPv6 loopback.\n\n' >> "$GITHUB_STEP_SUMMARY"
           status=0
-          run_local || status=$?
-          cat "$tmp/report.txt" >> "$GITHUB_STEP_SUMMARY"
+          as_test "$node_bin" a1-runtime.mjs || status=$?
+          as_test /bin/cat -- "$tmp/report.txt" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - name: Stop disposable services
         if: always()
