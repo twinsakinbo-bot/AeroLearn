@@ -1,0 +1,8 @@
+PASS independent provider X01
+PASS independent provider X02
+PASS independent provider X07
+PASS independent provider X03
+PASS independent provider X04
+PASS independent provider D18
+Eleven nested route cases passed: typed authorization/budget/counter failures stop JSON retries, fallback and concealed HTTP 200; zero live providers.
+Eight independent calculation checks passed. Teacher approval: PENDING; publication: DRAFT.
