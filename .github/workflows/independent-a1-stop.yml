@@ -1,0 +1,95 @@
+name: Independent A1-10 stop-only verification
+on:
+  push:
+    branches: [qa/independent-p3-a1-stop-172daa5]
+permissions:
+  contents: read
+jobs:
+  a1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_SHA: 172daa5ff83c34223a1f60f95df6be4c785563f3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: qa
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 172daa5ff83c34223a1f60f95df6be4c785563f3
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact inputs and fetch disposable prerequisites
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git -C app rev-parse HEAD)" = "$APP_SHA"
+          test "$(git -C qa rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'Exact app SHA: %s\nExact QA SHA: %s\n' "$APP_SHA" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          test ! -e app/supabase/.temp/project-ref
+          test -z "$(find app -maxdepth 1 -type f -name '.env*' ! -name .env.example -print -quit)"
+          cd app
+          npm ci --no-audit
+      - name: Bootstrap only the proven local stack
+        working-directory: app
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npx --yes supabase@3.4.0 start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/a1-bootstrap.log" 2>&1 || { echo "Disposable Supabase setup failed"; exit 1; }
+      - name: Verify synthetic A1 independently with local-only test traffic
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tmp="$(mktemp -d /tmp/a1-run.XXXXXX)"
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin a1runner
+          cd app
+          npx --yes supabase@3.4.0 status -o json > "$tmp/supabase.json"
+          install -m 0644 ../qa/a1-runtime.mjs "$tmp/harness.mjs"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          rsync -a --exclude=.git --exclude=.next ./ "$tmp/app/"
+          mkdir "$tmp/home"
+          mv "$tmp/harness.mjs" "$tmp/app/a1-runtime.mjs"
+          touch "$tmp/report.txt"
+          sudo chown -R a1runner:a1runner "$tmp"
+          sudo chmod 0600 "$tmp/supabase.json" "$tmp/report.txt"
+          uid="$(id -u a1runner)"
+          node_bin="$(command -v node)"
+          as_test() {
+            ( cd / && sudo -u a1runner -- /usr/bin/env -i PATH="$PATH" HOME="$tmp/home" CI=true A1_LOCAL_CONFIG="$tmp/supabase.json" A1_REPORT="$tmp/report.txt" /bin/bash -euc 'cd -- "$1"; shift; exec "$@"' a1-wrapper "$tmp/app" "$@" )
+          }
+          test "$(stat -c '%a:%u' "$tmp")" = "700:$uid"
+          test ! -x "$tmp"
+          as_test /bin/bash -euc '
+            test "$(id -u)" = "$1"
+            test "$(pwd -P)" = "$2"
+            test -r a1-runtime.mjs
+            test -r node_modules/next/dist/bin/next
+            test -x "$3"
+            "$3" --check a1-runtime.mjs
+            test -r "$A1_LOCAL_CONFIG"
+            test -r "$A1_REPORT"
+            test -w "$A1_REPORT"
+            printf "%s\n" a1-report-probe > "$A1_REPORT"
+          ' a1-preflight "$uid" "$tmp/app" "$node_bin"
+          test "$(as_test /bin/cat -- "$tmp/report.txt")" = a1-report-probe
+          as_test /bin/bash -euc ': > "$A1_REPORT"'
+          printf 'QA wrapper preflight passed: isolated traversal, executable access and private report retrieval.\n' | tee -a "$GITHUB_STEP_SUMMARY"
+          as_test "$node_bin" a1-runtime.mjs --build
+          sudo iptables -I OUTPUT 1 -m owner --uid-owner "$uid" ! -d 127.0.0.0/8 -j REJECT
+          sudo ip6tables -I OUTPUT 1 -m owner --uid-owner "$uid" ! -d ::1/128 -j REJECT
+          sudo iptables -C OUTPUT -m owner --uid-owner "$uid" ! -d 127.0.0.0/8 -j REJECT
+          sudo ip6tables -C OUTPUT -m owner --uid-owner "$uid" ! -d ::1/128 -j REJECT
+          printf 'Runtime UID outbound traffic restricted to IPv4/IPv6 loopback.\n\n' >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          as_test "$node_bin" a1-runtime.mjs || status=$?
+          as_test /bin/cat -- "$tmp/report.txt" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Stop disposable services
+        if: always()
+        working-directory: app
+        shell: bash
+        run: npx --yes supabase@3.4.0 stop --no-backup > /dev/null 2>&1
