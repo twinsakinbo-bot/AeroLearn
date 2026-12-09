@@ -1,6 +1,6 @@
 import { MetadataRoute } from 'next'
 
-import { SITE_URL } from '@/lib/site'
+import { SEO_SITE_URL } from '@/lib/site'
 
 /**
  * Only pages that exist and that we want indexed.
@@ -36,7 +36,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ]
 
   return pages.map(({ path, changeFrequency, priority }) => ({
-    url: `${SITE_URL}${path}`,
+    url: `${SEO_SITE_URL}${path}`,
     lastModified: now,
     changeFrequency,
     priority,

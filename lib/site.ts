@@ -52,3 +52,7 @@ export const EMAIL_LOGO_URL = siteUrl("/aerolearn-logo-email.png")
 /** Intrinsic size of that file, halved — it is a 2× asset. */
 export const EMAIL_LOGO_WIDTH = 88
 export const EMAIL_LOGO_HEIGHT = 86
+
+
+/** Preferred public host for search metadata. App, auth, and email URLs remain unchanged. */
+export const SEO_SITE_URL = "https://www.aerolearn.name.ng"

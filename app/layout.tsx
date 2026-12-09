@@ -3,7 +3,7 @@ import "./globals.css"
 import { Metadata, Viewport } from "next"
 import { Inter, Nunito } from "next/font/google"
 import { ThemeProvider } from "@/components/ui/theme-provider"
-import { SITE_URL } from "@/lib/site"
+import { SEO_SITE_URL, SITE_URL } from "@/lib/site"
 
 // Body / UI text.
 const inter = Inter({
@@ -41,7 +41,7 @@ const DESCRIPTION =
   "AeroLearn is a learning platform for Nigerian secondary school students preparing for WAEC, NECO and JAMB. Full JSS1–SS3 curriculum, past-question practice, mock exams and an AI tutor."
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
+  metadataBase: new URL(SEO_SITE_URL),
   title: {
     default: TITLE,
     // Sub-pages set their own `title` and inherit this frame.
@@ -65,7 +65,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description: DESCRIPTION,
-    url: SITE_URL,
+    url: SEO_SITE_URL,
     siteName: "AeroLearn",
     locale: "en_NG",
     type: "website",
