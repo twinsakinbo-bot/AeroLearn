@@ -34,7 +34,8 @@
       "feat/p2-a-retail-entitlements": false,
       "feat/p2-b-secure-checkout": false,
       "feat/p2-c-promotional-campaigns": false,
-      "feat/p3-a1-receipt-security-foundations": false
+      "feat/p3-a1-receipt-security-foundations": false,
+      "fix/p3-a1-integration-ci": false
     }
   }
 }
