@@ -1,0 +1,28 @@
+{
+  "checks": [
+    "real JWT authorization, no-store responses and direct-RPC denial",
+    "raw bank, generic document RPC and full-lesson RLS cannot bypass Basic",
+    "server rejects price, plan, quota and school context tampering",
+    "20th/21st bank item, idempotent replay and zero partial starts",
+    "submission, immutable scoring, worked explanation release and saved retry",
+    "Basic full mock is separate, weekly and idempotent",
+    "core Pro 200 questions and three full mocks with synthetic performance evidence",
+    "legacy Lifetime remains permanent and unrestricted",
+    "expiry preserves old attempts, scores and eligible history without resetting counters",
+    "concurrent HTTP requests across both start routes share the final question",
+    "WAT counters independent of device timezone and prior buckets",
+    "responsive pricing, keyboard scroll, selection and private status 360px",
+    "responsive pricing, keyboard scroll, selection and private status 1280px",
+    "core Pro current plan, remaining allowance and accessible retry state",
+    "responsive pathways use actual approved availability, not invented coverage",
+    "existing access-code redemption retains secure single-use behavior",
+    "missing counters and live revocation fail closed",
+    "non-enrolled accounts retain the accepted legacy practice screen",
+    "no external execution, contacts, payments or draft content publication",
+    "server flag off and production hosting override close new API"
+  ],
+  "passed": 20,
+  "externalRequests": [],
+  "pageErrors": [],
+  "mathDraftSha256": "00dd51de285a183ff37366c9df81bf3ce931c79b306884ef8cbc2a9c7b350240"
+}

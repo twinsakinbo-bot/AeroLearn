@@ -1,0 +1,21 @@
+PASS: real JWT authorization, no-store responses and direct-RPC denial
+PASS: raw bank, generic document RPC and full-lesson RLS cannot bypass Basic
+PASS: server rejects price, plan, quota and school context tampering
+PASS: 20th/21st bank item, idempotent replay and zero partial starts
+PASS: submission, immutable scoring, worked explanation release and saved retry
+PASS: Basic full mock is separate, weekly and idempotent
+PASS: core Pro 200 questions and three full mocks with synthetic performance evidence
+PASS: legacy Lifetime remains permanent and unrestricted
+PASS: expiry preserves old attempts, scores and eligible history without resetting counters
+PASS: concurrent HTTP requests across both start routes share the final question
+PASS: WAT counters independent of device timezone and prior buckets
+PASS: responsive pricing, keyboard scroll, selection and private status 360px
+PASS: responsive pricing, keyboard scroll, selection and private status 1280px
+PASS: core Pro current plan, remaining allowance and accessible retry state
+PASS: responsive pathways use actual approved availability, not invented coverage
+PASS: existing access-code redemption retains secure single-use behavior
+PASS: missing counters and live revocation fail closed
+PASS: non-enrolled accounts retain the accepted legacy practice screen
+PASS: no external execution, contacts, payments or draft content publication
+PASS: server flag off and production hosting override close new API
+PASS: optimized local retail preview, real Auth/PostgREST/RLS, bank quotas and exact retries, expiry/history, legacy rights, private code redemption, responsive pricing and pathways. Synthetic only; zero provider calls or payments.

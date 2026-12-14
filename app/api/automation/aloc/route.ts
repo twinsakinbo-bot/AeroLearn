@@ -33,6 +33,9 @@ async function execute(request: Request) {
   const examType = EXAMS[Math.floor(index / SUBJECTS.length) % EXAMS.length]
   const year = YEARS[Math.floor(index / (SUBJECTS.length * EXAMS.length)) % YEARS.length]
   const headers = new Headers({ authorization: request.headers.get("authorization") || "", "content-type": "application/json" })
+  for (const key of ["x-institution-id", "x-institution-term-id", "x-cron-secret"]) {
+    const value = request.headers.get(key); if (value !== null) headers.set(key, value)
+  }
   const post = (url: string, body: unknown) => new NextRequest(url, { method: "POST", headers, body: JSON.stringify(body) })
   const outcome: Record<string, unknown> = { subject, examType, year, at: new Date().toISOString() }
 

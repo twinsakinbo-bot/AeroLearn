@@ -1,0 +1,4 @@
+1280px: unavailable bank, draft 8-question activity, answer, cancel/confirm, failed-save retry, 1/8 score, all explanations and history reload passed.
+360px: unavailable bank, draft 8-question activity, answer, cancel/confirm, failed-save retry, 1/8 score, all explanations and history reload passed.
+Browser 40-question Economics submit/review and draft timer-expiry auto-submit passed.
+40-question Economics: 40-minute timer, one answer, concurrent submissions, 1/40 score, one reward/progress update, foreign denial and independent short-mode allowance passed.

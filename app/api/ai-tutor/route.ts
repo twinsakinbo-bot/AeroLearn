@@ -1,3 +1,4 @@
+import { withAiAuthorization } from "@/lib/ai-execution"
 /**
  * Explains a question a student just got wrong.
  *
@@ -19,7 +20,7 @@ const apiKey = aiKey
 /** Trimmed to keep a caller from paying for someone else's essay. */
 const cap = (value: unknown, limit: number) => String(value ?? "").slice(0, limit)
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
   const limited = await enforceAiRateLimit(gate.uid)
@@ -75,3 +76,5 @@ export async function POST(req: Request) {
     )
   }
 }
+
+export const POST = withAiAuthorization("tutor", handlePost)

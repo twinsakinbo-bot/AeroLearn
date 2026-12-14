@@ -1,0 +1,17 @@
+
+> aerolearn@1.0.2 test:receipt-security:e2e
+> node --import tsx tests/e2e/receipt-security.mjs
+
+Stopped services: [supabase_realtime_aerolearn-security supabase_imgproxy_aerolearn-security supabase_pg_meta_aerolearn-security supabase_studio_aerolearn-security supabase_edge_runtime_aerolearn-security supabase_analytics_aerolearn-security supabase_vector_aerolearn-security supabase_pooler_aerolearn-security]
+PASS: verified Auth and sticky foundation metadata
+PASS: quarantine selection withholds untrusted source preview
+PASS: oversized and unsupported uploads are refused before reservation
+PASS: unparsed original is quarantined with exact digest; pending bytes cannot be downloaded
+PASS: retry retains one revision and budget debit; changed original rejected
+PASS: public RPC and direct Storage bypasses denied
+PASS: simulated verdict and watermarked derivative have immutable provenance; no approval
+PASS: synthetic browser status is explicit, responsive and review cannot offer approval
+PASS: retry bodies consume separate shared ingress allowance
+PASS: database emergency stop alone blocks fixture delivery without restarting or reconfiguring the app
+PASS: server flag-off independently blocks fixture access with database controls enabled
+P3-A1: 11 authenticated foundation groups passed; no actual screening or financial activation.

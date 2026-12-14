@@ -1,0 +1,37 @@
+{
+  "syntheticOnly": true,
+  "backend": "loopback Supabase 59321",
+  "application": "optimized Next loopback 4336",
+  "checks": [
+    "real Auth and private allowlist: anonymous, invalid token, role-only, allowlist-only and direct RPC denied",
+    "immutable synthetic payment configuration, authoritative catalog and tamper rejection",
+    "server validates PNG/JPEG/WebP/PDF, byte limits, MIME spoofing and foreign uploads",
+    "receipt upload and lost-response retries preserve original bytes and never activate access",
+    "private storage isolation, authorized original download and no signed URL/cache disclosure",
+    "rejection preserves original receipt and decision; resubmission appends PDF revision",
+    "verified approval is atomic/idempotent; exact amount and current revision required",
+    "normalized bank transaction cannot be recognized for a second order, including competing requests",
+    "active checkout renewal stacks exact purchased days and retains saved history/usage/balances",
+    "temporary passes are not purchased rights; checkout enrollment prevents new Trust Pass with display off",
+    "existing finite purchased rights extend uncapped and permanent access is not resold or shortened",
+    "valid licence redemption stacks on checkout access and redemption audit agrees with final grant",
+    "legacy pending payment approval stacks checkout time without replacing old receipts",
+    "permanent licence redeemed during a pending checkout is preserved on later payment approval",
+    "profile barrier serializes checkout approval with code redemption and preserves both durations",
+    "live checkout enrollment revocation wins against a blocked payment approval without partial activation",
+    "desktop/mobile light/dark checkout: no overflow, sticky summary, real progress, remove/replace, persisted status",
+    "confirmed success screen: once-only celebration, repeat visit suppressed, reduced motion respected",
+    "URL success flags and a pending upload cannot manufacture the welcome screen",
+    "payment administrator browser rejection and approval use authenticated review API",
+    "same-account token refresh preserves selection; account switch clears private receipt/order and ignores delayed response",
+    "default-off and hosted environment fail closed with no payment mutation"
+  ],
+  "externalRequests": [],
+  "pageErrors": [],
+  "openIndependentReleaseGates": [
+    "R38",
+    "L01",
+    "L09",
+    "L10"
+  ]
+}

@@ -785,3 +785,10 @@ select:-webkit-autofill {
   -webkit-box-shadow: 0 0 0 1000px rgb(var(--color-surface)) inset;
   caret-color: rgb(var(--color-fg));
 }
+/* Checkout celebrates only a once-claimed, server-confirmed approval. */
+@keyframes checkout-check { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes checkout-confetti { from { transform: translateY(-30px) rotate(0); opacity: .8; } to { transform: translateY(320px) rotate(220deg); opacity: 0; } }
+.checkout-celebrate .checkout-check { animation: checkout-check 450ms ease-out; }
+.checkout-confetti { position: absolute; inset: 0; pointer-events: none; }
+.checkout-confetti i { position: absolute; top: 0; width: 6px; height: 10px; border-radius: 2px; animation: checkout-confetti 1.5s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .checkout-celebrate .checkout-check, .checkout-confetti i { animation: none; } .checkout-confetti { display: none; } }

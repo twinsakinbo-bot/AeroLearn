@@ -1,0 +1,74 @@
+\set ON_ERROR_STOP on
+begin;
+\i /tmp/aerolearn-campaign-fixture.sql
+create function pg_temp.denied(q text,expected text) returns void language plpgsql as $$begin execute q;raise exception 'Expected denial: %',q;exception when others then if sqlstate<>expected then raise;end if;end$$;
+do $$declare cid uuid:='cc100000-0000-4000-8000-000000000001';r jsonb;h text;ex timestamptz;start_at timestamptz;snapshot jsonb;begin
+ assert not has_schema_privilege('authenticated','campaign_private','USAGE');
+ assert not has_schema_privilege('anon','campaign_private','USAGE');
+ assert not has_function_privilege('authenticated','public.campaign_command(uuid,text,uuid,jsonb)','EXECUTE');
+ assert not has_function_privilege('anon','public.campaign_request_limit(uuid)','EXECUTE');
+ assert has_function_privilege('service_role','public.campaign_command(uuid,text,uuid,jsonb)','EXECUTE');
+ perform pg_temp.denied(format('select public.campaign_command(%L,''list'')',pg_temp.campaign_user(2)),'42501');
+ r:=pg_temp.campaign_make(cid);assert r->>'state'='draft';assert r->'batches'='[5,10,10]';
+ perform public.campaign_command(pg_temp.campaign_user(1),'state',cid,'{"state":"scheduled"}');
+ assert (select state from campaign_private.campaigns where id=cid)='scheduled','Dates never auto-activate';
+ perform pg_temp.denied(format('select pg_temp.campaign_invite(%L,2)',cid),'22023');
+ perform public.campaign_command(pg_temp.campaign_user(1),'state',cid,'{"state":"active"}');
+ -- Paid, permanent, school, non-consenting and unenrolled recipients excluded.
+ update public.users set data=data||'{"subscription":"annual","proExpiresAt":null}' where id=pg_temp.campaign_user(3)::text;
+ assert not campaign_private.eligible(pg_temp.campaign_user(3));
+ update public.users set data=data||'{"subscription":"lifetime","proExpiresAt":null}' where id=pg_temp.campaign_user(4)::text;
+ assert not campaign_private.eligible(pg_temp.campaign_user(4));
+ insert into retail_private.core_grants(user_id,plan_id,starts_at,expires_at,source) values(pg_temp.campaign_user(5),'monthly',now(),now()+interval '1 day','synthetic_preview');
+ assert not campaign_private.eligible(pg_temp.campaign_user(5));
+ insert into public.institutions(id,name) values('cc200000-0000-4000-8000-000000000001','Synthetic campaign school');
+ insert into public.institution_memberships(institution_id,user_id,role,alias) values('cc200000-0000-4000-8000-000000000001',pg_temp.campaign_user(6),'learner','Synthetic_learner');
+ assert not campaign_private.eligible(pg_temp.campaign_user(6));
+ update campaign_private.eligibility set consent_version=null,consented_at=null where user_id=pg_temp.campaign_user(7);
+ assert not campaign_private.eligible(pg_temp.campaign_user(7));
+ update retail_private.accounts set enabled=false where user_id=pg_temp.campaign_user(8);
+ assert not campaign_private.eligible(pg_temp.campaign_user(8));
+ h:=pg_temp.campaign_invite(cid,2);
+ assert (public.campaign_command(pg_temp.campaign_user(2),'inspect',null,jsonb_build_object('tokenHash',h))->>'canClaim')::boolean;
+ perform pg_temp.denied(format('select public.campaign_command(%L,''claim'',null,%L)',pg_temp.campaign_user(9),jsonb_build_object('tokenHash',h)),'42501');
+ select data into snapshot from public.users where id=pg_temp.campaign_user(2)::text;
+ r:=public.campaign_command(pg_temp.campaign_user(2),'claim',null,jsonb_build_object('tokenHash',h));
+ assert (r->>'grantedNew')::boolean;
+ assert r#>>'{access,source}'='promotion';assert r#>>'{access,questionLimit}'='200';assert r#>>'{access,mockLimit}'='3';
+ ex:=(r#>>'{grant,expiresAt}')::timestamptz;start_at:=(r#>>'{grant,startsAt}')::timestamptz;
+ assert ex-start_at=interval '720 hours','Exactly thirty 24-hour days';
+ assert (select data from public.users where id=pg_temp.campaign_user(2)::text)=snapshot,'Profile/history untouched';
+ r:=public.campaign_command(pg_temp.campaign_user(2),'claim',null,jsonb_build_object('tokenHash',h));assert not (r->>'grantedNew')::boolean;assert (r#>>'{grant,expiresAt}')::timestamptz=ex;
+ perform pg_temp.denied(format('select pg_temp.campaign_invite(%L,2)',cid),'22023');
+ perform pg_temp.denied('update campaign_private.grants set expires_at=expires_at+interval ''1 day''','42501');
+ perform pg_temp.denied('delete from campaign_private.grants','42501');
+ perform public.campaign_command(pg_temp.campaign_user(1),'state',cid,'{"state":"paused"}');
+ assert retail_private.entitlement(pg_temp.campaign_user(2))->>'source'='promotion';
+ perform pg_temp.denied(format('select pg_temp.campaign_invite(%L,9)',cid),'22023');
+ perform public.campaign_command(pg_temp.campaign_user(1),'state',cid,'{"state":"active"}');
+ for n in 9..12 loop h:=pg_temp.campaign_invite(cid,n);perform public.campaign_command(pg_temp.campaign_user(n),'claim',null,jsonb_build_object('tokenHash',h));end loop;
+ h:=pg_temp.campaign_invite(cid,13);
+ perform pg_temp.denied(format('select public.campaign_command(%L,''claim'',null,%L)',pg_temp.campaign_user(13),jsonb_build_object('tokenHash',h)),'54000');
+ perform public.campaign_command(pg_temp.campaign_user(1),'advance',cid);
+ perform public.campaign_command(pg_temp.campaign_user(13),'claim',null,jsonb_build_object('tokenHash',h));
+ r:=campaign_private.summary((select c from campaign_private.campaigns c where id=cid));assert r->>'claims'='6';assert r->>'remaining'='19';assert r->>'committedEstimate'='2880';assert r->>'admissionLimit'='15';
+ -- Independent paid access wins without mutating the promotional record.
+ update public.users set data=data||'{"subscription":"monthly","proExpiresAt":null}' where id=pg_temp.campaign_user(2)::text;
+ assert retail_private.entitlement(pg_temp.campaign_user(2))->>'grandfathered'='true';
+ update campaign_private.controls set enabled=false;
+ assert retail_private.entitlement(pg_temp.campaign_user(9))->>'source'='promotion','Rollback disables admissions without revoking earned access';
+ assert public.campaign_command(pg_temp.campaign_user(9),'account')->'grants' is not null;
+ perform pg_temp.denied(format('select pg_temp.campaign_invite(%L,14)',cid),'42501');
+ update campaign_private.controls set enabled=true;
+ perform public.campaign_command(pg_temp.campaign_user(1),'state',cid,'{"state":"closed"}');
+ perform pg_temp.denied(format('select public.campaign_command(%L,''state'',%L,''{"state":"completed"}'')',pg_temp.campaign_user(1),cid),'22023');
+ -- Synthetic clock-advance fixture only: immutable trigger is verified above.
+ alter table campaign_private.grants disable trigger campaign_grant_immutable;
+ update campaign_private.grants set starts_at=starts_at-interval '31 days',expires_at=expires_at-interval '31 days';
+ alter table campaign_private.grants enable trigger campaign_grant_immutable;
+ assert retail_private.entitlement(pg_temp.campaign_user(9))->>'tier'='basic';
+ assert retail_private.entitlement(pg_temp.campaign_user(2))->>'tier'='pro','Paid survives promotional expiry';
+ perform public.campaign_command(pg_temp.campaign_user(1),'state',cid,'{"state":"completed"}');
+ r:=campaign_private.summary((select c from campaign_private.campaigns c where id=cid));assert r->>'expirations'='6';assert r->>'activeGrants'='0';
+end$$;
+rollback;

@@ -1,3 +1,4 @@
+import { withAiAuthorization } from "@/lib/ai-execution"
 import { createHash } from "node:crypto"
 import { NextResponse } from "next/server"
 
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
   } catch (error) { return failure(error) }
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const gate = await requireSchedulerOrAdmin(request)
   if (!gate.ok) return gate.response
   if (!aiKey) return NextResponse.json({ error: "COARENA_API_KEY is not configured." }, { status: 503 })
@@ -233,3 +234,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ draft })
   } catch (error) { return failure(error) }
 }
+
+export const POST = withAiAuthorization("lesson-pipeline", handlePost)

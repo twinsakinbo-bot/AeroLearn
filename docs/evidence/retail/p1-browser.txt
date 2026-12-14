@@ -1,0 +1,1 @@
+PASS: four S01 configurations; 48 visible browser states across 360px/1280px, JS-on/off and synthetic cached-session modes; reload stable; no P1 UI, private data, backend calls or external requests. S01 assertions unchanged.

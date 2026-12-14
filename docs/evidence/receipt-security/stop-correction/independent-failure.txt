@@ -1,0 +1,14 @@
+Original independent evidence — retained failure, not retested or reclassified.
+Application candidate: 25d20defb24a6fd967571c02be5cb3cfdb5ae9ee
+Independent QA commit: da15ddb2f436be8f9c60bb238a7c16f09351ad5c
+Source: https://github.com/twinsakinbo-bot/AeroLearn/actions/runs/46338255018/job/141583519420
+Exact criterion result lines from the original job log:
+2026-11-30T02:03:12.0090599Z A1-01 | PASS | default-off protected upload 503/zero asset rows; enabled synthetic order readable
+2026-11-30T02:03:12.1582021Z A1-02 | PASS | quarantined 68 bytes; private hash match; pending 503; unsupported 400/zero assets; no new grant
+2026-11-30T02:03:12.2582942Z A1-04 | PARTIAL | clear returned identifiable fixed fixture, not original; reject closed; zero decisions. No claim on real scanning or full verdict lineage
+2026-11-30T02:03:13.1064262Z A1-03 | PARTIAL | unrelated buyer 403; 360px buyer and desktop operator saw simulation and no approval control. Buyer can get own synthetic fixture; reviewer-only delivery expectation needs owner interpretation.
+2026-11-30T02:03:13.1515189Z A1-08 | PARTIAL | same ordinary retry preserved one revision and its verdict. Replacement not attempted after submitted state.
+2026-11-30T02:03:18.0845438Z A1-07 | OBSERVED | receipt waiters peak=0, checkout waiters peak=2, HTTP=200+429
+2026-11-30T02:03:18.0859257Z A1-07 | PARTIAL | Actual receipt-admission overlap not demonstrated; 200+429 and one active asset at one-slot limit; per-attempt ingress debit not asserted
+2026-11-30T02:03:18.0938212Z A1-06 | PARTIAL | one processing lease observed; second declined. Worker RSS and full cleanup/recovery not verified.
+2026-11-30T02:03:18.1182551Z A1-10 | FAIL | assertion=fixture-closed-after-stop expected=503 observed=200

@@ -1,0 +1,47 @@
+{
+  "results": [
+    {
+      "name": "security_definer_view",
+      "title": "Security Definer View",
+      "level": "ERROR",
+      "facing": "EXTERNAL",
+      "categories": [
+        "SECURITY"
+      ],
+      "description": "Detects views defined with the SECURITY DEFINER property. These views enforce Postgres permissions and row level security policies (RLS) of the view creator, rather than that of the querying user",
+      "detail": "View `public.public_profiles` is defined with the SECURITY DEFINER property",
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0010_security_definer_view",
+      "metadata": {
+        "name": "public_profiles",
+        "type": "view",
+        "schema": "public"
+      },
+      "cacheKey": "security_definer_view_public_public_profiles"
+    },
+    {
+      "name": "function_search_path_mutable",
+      "title": "Function Search Path Mutable",
+      "level": "WARN",
+      "facing": "EXTERNAL",
+      "categories": [
+        "SECURITY"
+      ],
+      "description": "Detects functions where the search_path parameter is not set.",
+      "detail": "Function `public.doc_patch` has a role mutable search_path",
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable",
+      "metadata": {
+        "name": "doc_patch",
+        "type": "function",
+        "schema": "public"
+      },
+      "cacheKey": "function_search_path_mutable_public_doc_patch_4fd620f43ea5505f875ffc8d4b22ebe3"
+    }
+  ],
+  "message": "db advisors",
+  "target": {
+    "kind": "local",
+    "host": "127.0.0.1",
+    "port": 59322
+  },
+  "scope": "Local database only; pre-existing baseline objects, no campaign findings. No prior independent disposition is changed."
+}
