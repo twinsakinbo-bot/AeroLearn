@@ -5,9 +5,13 @@ test_container="aerolearn-receipt-db-$$"
 trap 'docker rm -f -v "$test_container" >/dev/null 2>&1 || true' EXIT
 docker run --rm -d --name "$test_container" -e POSTGRES_PASSWORD=local-synthetic-only postgres:17-alpine >/dev/null
 for attempt in {1..30}; do
- if docker exec "$test_container" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+ # The image's temporary initialization server accepts Unix sockets only.
+ # Wait for the final TCP listener, not that soon-to-be-stopped server.
+ if docker exec "$test_container" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
  sleep 1
 done
+# Fail before applying any SQL if the bounded startup wait was exhausted.
+docker exec "$test_container" pg_isready -h 127.0.0.1 -U postgres
 run_sql() { docker exec -i "$test_container" psql -X -q -U postgres -v ON_ERROR_STOP=1 < "$1"; }
 run_sql tests/fixtures/supabase-bootstrap.sql
 for migration in supabase/migrations/*.sql; do run_sql "$migration"; done
