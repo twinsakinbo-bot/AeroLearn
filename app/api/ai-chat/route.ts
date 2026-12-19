@@ -22,7 +22,7 @@
  * decision about cost and quality, not a bug fix.
  */
 import { NextResponse } from "next/server"
-import { aiKey, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
+import { aiConfigured, aiVoiceConfigured, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
 
 import { requireUser } from "@/lib/api-auth"
 import { enforceAiRateLimit } from "@/lib/ai-rate-limit"
@@ -31,7 +31,6 @@ import { FetchRefused, safeFetch } from "@/lib/safe-fetch"
 import { referenceQuery, UNCERTAIN_REPLY } from "@/lib/ai-tutor-reference"
 import { searchWikipedia } from "@/lib/web-search"
 
-const apiKey = aiKey
 export const maxDuration = 120
 
 /** A voice note that does not fit in this is not a voice note. */
@@ -39,13 +38,13 @@ const MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
 export function GET() {
   return NextResponse.json({
-    audioTranscription: Boolean(process.env.AETHER_API_KEY?.trim() && process.env.AETHER_TRANSCRIPTION_MODEL?.trim()),
+    audioTranscription: aiVoiceConfigured(),
   })
 }
 
 const cap = (value: unknown, limit: number) => String(value ?? "").trim().slice(0, limit)
 
-/** The image path hands the URL to Groq, so it only has to be a real web URL. */
+/** The image path hands the URL to the AI Gateway, so it only has to be a real web URL. */
 function webUrlOrNull(raw: unknown): string | null {
   try {
     const parsed = new URL(String(raw))
@@ -62,9 +61,9 @@ export async function POST(req: Request) {
   if (limited) return limited
 
   try {
-    if (!apiKey) {
+    if (!aiConfigured()) {
       return NextResponse.json(
-        { error: "AI is currently unavailable (API key not configured)" },
+        { error: "AI is temporarily unavailable." },
         { status: 503 },
       )
     }
@@ -104,6 +103,7 @@ export async function POST(req: Request) {
     let prompt = ""
 
     if (mediaType === "audio" && mediaUrl) {
+      if (!aiVoiceConfigured()) return NextResponse.json({ error: "Voice notes are not available right now. You can still type your question." }, { status: 503 })
       let transcribedText: string
       try {
         const audio = await safeFetch(mediaUrl, { maxBytes: MAX_AUDIO_BYTES, timeoutMs: 10000 })

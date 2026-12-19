@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { aiKey, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
+import { aiConfigured, aiVisionModel, chatCompletion } from "@/lib/ai-provider"
 
 import { getAdminAuth, getAdminDb } from "@/lib/db-admin"
 import { isProUser } from "@/lib/plan-access"
@@ -18,7 +18,6 @@ import { enforceAiRateLimit } from "@/lib/ai-rate-limit"
 const MAX_IMAGE_CHARS = 7_500_000
 const MAX_QUESTION_CHARS = 2_000
 
-const apiKey = aiKey
 
 export async function POST(req: Request) {
   const authHeader = req.headers.get("authorization")
@@ -45,7 +44,7 @@ export async function POST(req: Request) {
     const limited = await enforceAiRateLimit(uid)
     if (limited) return limited
 
-    if (!apiKey) {
+    if (!aiConfigured()) {
       return NextResponse.json(
         { error: "Grading is unavailable right now — the service is not configured." },
         { status: 503 },

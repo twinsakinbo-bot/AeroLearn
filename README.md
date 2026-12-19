@@ -7,7 +7,7 @@ AeroLearn is a Nigerian secondary-school learning platform for WAEC, NECO and JA
 - Node.js 22 or newer and npm 10 or newer
 - A disposable Supabase project for development, with Auth, Database and Storage enabled
 - A Resend account with a verified sending domain for email flows
-- A Coarena API key for AI features
+- A Vercel AI Gateway project with verified credits and privacy approval for AI features
 - For desktop installers: Rust, Tauri system dependencies and the platform SDK
 - For database policy checks: `psql` and a **disposable** Supabase database URL
 
@@ -29,13 +29,12 @@ For the full Supabase project setup and troubleshooting notes, see [SUPABASE_SET
 | `NEXT_PUBLIC_SITE_URL` | Browser and server | Canonical site origin and email link base |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser and server | Supabase project and public client key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only | Privileged database and Auth operations |
-| `COARENA_API_KEY` | Server only | AI tutor, questions, grading and lesson generation |
-| `COARENA_MODEL`, `COARENA_BACKUP_MODEL`, `COARENA_VISION_MODEL`, `COARENA_REVIEW_MODEL` | Server only | Optional model selection |
+| `AI_GATEWAY_API_KEY` | Optional server-only | Gateway credential outside Vercel OIDC |
+| `AEROLEARN_GATEWAY_*` | Server only | Off by default; see [gateway cutover](docs/vercel-ai-cutover.md) |
 | `RESEND_API_KEY`, `RESEND_MAIL_DOMAIN` | Server only | Verification, reset and notification email |
 | `CRON_SECRET` | Server only | Vercel scheduled route authorization |
 | `EMAIL_UNSUBSCRIBE_SECRET` | Server only | Signed unsubscribe links |
 | `ADMIN_NOTIFICATION_EMAIL` | Server only | Receipt and status alerts |
-| `AETHER_API_KEY`, `AETHER_TRANSCRIPTION_MODEL`, `AETHER_MODEL`, `AETHER_VISION_MODEL` | Server only | Optional audio and AI fallback features |
 | `ALOC_ACCESS_TOKEN`, `YOUTUBE_API_KEY`, `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY` | Server only | Optional content integrations |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Browser | Optional unsigned avatar uploads; configure the preset separately |
 | `MAINTENANCE_MODE` | Server | `1` gates `/app` and `/admin` |

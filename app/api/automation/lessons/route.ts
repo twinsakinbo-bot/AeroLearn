@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { aiLessonAutomationConfigured } from "@/lib/ai-provider"
 import { requireSchedulerOrAdmin } from "@/lib/api-auth"
 import { listCurriculumSubjects } from "@/lib/curriculum-research"
 import { getAdminDb } from "@/lib/db-admin"
@@ -9,12 +10,13 @@ import { GET as readPipeline, POST as runPipeline } from "@/app/api/lessons/pipe
 export const maxDuration = 300
 
 type Plan = { topics: Array<{ title: string }> }
-type Draft = { status: "writing" | "awaiting_ai_review" | "needs_revision" | "published" } | null
+type Draft = { status: "writing" | "awaiting_ai_review" | "needs_revision" | "staff_review" | "published" } | null
 
 async function execute(request: Request) {
   const startedAt = Date.now()
   const gate = await requireSchedulerOrAdmin(request)
   if (!gate.ok) return gate.response
+  if (!aiLessonAutomationConfigured()) return NextResponse.json({ skipped: true, reason: "AI automation is not enabled." })
   if (!process.env.CRON_SECRET && gate.uid === "cron") {
     return NextResponse.json({ error: "CRON_SECRET is required." }, { status: 503 })
   }
@@ -53,7 +55,7 @@ async function execute(request: Request) {
     if (!data.plan) {
       action = "plan"
     } else {
-      const topicIndex = data.plan.topics.findIndex((_, i) => data.drafts[i]?.status !== "published")
+      const topicIndex = data.plan.topics.findIndex((_, i) => data.drafts[i]?.status !== "published" && data.drafts[i]?.status !== "staff_review")
       if (topicIndex < 0) continue
       topicTitle = data.plan.topics[topicIndex].title
       action = data.drafts[topicIndex]?.status === "awaiting_ai_review" ? "review" : "write"

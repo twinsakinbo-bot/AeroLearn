@@ -1,5 +1,5 @@
 /**
- * Generates a practice quiz with Groq.
+ * Generates a practice quiz using the configured AI Gateway.
  *
  * It was an open proxy onto a paid key: no token check, and `numQuestions` was
  * interpolated straight into the prompt, so a single unauthenticated caller in a
@@ -33,7 +33,7 @@
  * model returned.
  */
 import { NextResponse } from "next/server"
-import { aiKey, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
+import { aiConfigured, aiModel, chatCompletion } from "@/lib/ai-provider"
 
 import { parseAiRows } from "@/lib/ai-json"
 import { requireUser } from "@/lib/api-auth"
@@ -43,7 +43,6 @@ import { CLASS_LEVELS } from "@/lib/constants"
 import { correctLetterOf, optionsOf, questionText, type StoredQuestion } from "@/lib/questions"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
 
-const apiKey = aiKey
 
 const MODEL = aiModel
 const MIN_QUESTIONS = 1
@@ -180,9 +179,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (!apiKey) {
+    if (!aiConfigured()) {
       return NextResponse.json(
-        { error: "AI is currently unavailable (API key not configured)" },
+        { error: "AI is temporarily unavailable." },
         { status: 503 },
       )
     }
@@ -211,30 +210,10 @@ export async function POST(req: Request) {
     /* Room for the answer *and* the reasoning that precedes it. */
     const budget = Math.min(16_000, 1_500 + count * 400)
 
-    let questions: QuizQuestion[] = []
-
-    /* Two attempts. JSON mode first; then without it, which covers both a model
-       that will not honour the flag and a first reply that came back unusable. */
-    for (const jsonMode of [true, false]) {
-      let reply = ""
-      try {
-        reply = await ask(prompt, budget, jsonMode)
-      } catch (error) {
-        console.error(`ai-quiz: Groq call failed (jsonMode=${jsonMode}):`, error)
-        continue
-      }
-
-      questions = parseAiRows(reply, ROW_KEYS)
-        .map((row, index) => toQuestion(row, index, subject))
-        .filter((question): question is QuizQuestion => question !== null)
-
-      if (questions.length > 0) break
-      console.error(
-        `ai-quiz: nothing usable in the reply (jsonMode=${jsonMode}):`,
-        reply.slice(0, 500),
-      )
-    }
-
+    const reply = await ask(prompt, budget, true)
+    const questions = parseAiRows(reply, ROW_KEYS)
+      .map((row, index) => toQuestion(row, index, subject))
+      .filter((question): question is QuizQuestion => question !== null)
     if (questions.length === 0) {
       return NextResponse.json(
         { error: "The quiz could not be written this time. Try again in a moment." },

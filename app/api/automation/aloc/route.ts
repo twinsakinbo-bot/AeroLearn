@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { aiAlocAutomationConfigured } from "@/lib/ai-provider"
 import { requireSchedulerOrAdmin } from "@/lib/api-auth"
 import { getAdminDb } from "@/lib/db-admin"
 import { POST as fetchAloc } from "@/app/api/aloc/route"
@@ -20,6 +21,7 @@ const YEARS = [2024, 2023, 2022]
 async function execute(request: Request) {
   const gate = await requireSchedulerOrAdmin(request)
   if (!gate.ok) return gate.response
+  if (!aiAlocAutomationConfigured()) return NextResponse.json({ skipped: true, reason: "AI automation is not enabled." })
   if (!process.env.ALOC_ACCESS_TOKEN) {
     return NextResponse.json({ error: "Set ALOC_ACCESS_TOKEN on the server to enable automatic sync." }, { status: 503 })
   }

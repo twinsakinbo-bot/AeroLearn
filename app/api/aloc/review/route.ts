@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { aiKey, chatCompletion } from "@/lib/ai-provider"
+import { aiAlocReviewConfigured, chatCompletion } from "@/lib/ai-provider"
 import { requireSchedulerOrAdmin } from "@/lib/api-auth"
 import { parseAiJson } from "@/lib/ai-json"
 
@@ -9,7 +9,7 @@ type Issue = { index: number; reason: string }
 export async function POST(request: Request) {
   const gate = await requireSchedulerOrAdmin(request)
   if (!gate.ok) return gate.response
-  if (!aiKey) return NextResponse.json({ error: "Set COARENA_API_KEY to review ALOC questions." }, { status: 503 })
+  if (!aiAlocReviewConfigured()) return NextResponse.json({ error: "AI review of imported questions is not enabled." }, { status: 503 })
 
   const body = await request.json().catch(() => null)
   const questions = body?.questions
@@ -30,20 +30,12 @@ export async function POST(request: Request) {
         { role: "system", content: "Review exam questions for missing referenced diagrams, figures, tables, passages, shared instructions, or earlier questions. Do not guess an answer or invent a missing figure. Return one JSON object with an issues array. Each issue has index (zero based) and reason (short). Only flag concrete evidence that a question cannot stand alone. Return {\"issues\":[]} if all stand alone." },
         { role: "user", content: JSON.stringify(compact) },
     ] as const
-    let parsed: { issues?: unknown } | null = null
-    for (const jsonMode of [true, false]) {
-      try {
-        const result = await chatCompletion({
-          messages: [...messages],
-          max_tokens: 1800,
-          ...(jsonMode ? { response_format: { type: "json_object" as const } } : {}),
-        })
-        parsed = parseAiJson(result.choices[0]?.message?.content || "") as { issues?: unknown } | null
-        if (parsed && Array.isArray(parsed.issues)) break
-      } catch (error) {
-        if (!jsonMode) throw error
-      }
-    }
+    const result = await chatCompletion({
+      messages: [...messages],
+      max_tokens: 1800,
+      response_format: { type: "json_object" },
+    })
+    const parsed = parseAiJson(result.choices[0]?.message?.content || "") as { issues?: unknown } | null
     if (!parsed || !Array.isArray(parsed.issues)) throw new Error("Review returned no issue list")
     const issues: Issue[] = parsed.issues
       .filter((item: any) => Number.isInteger(item?.index) && item.index >= 0 && item.index < questions.length && typeof item.reason === "string")
