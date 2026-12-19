@@ -1,25 +1,24 @@
 import "./globals.css"
 
 import { Metadata, Viewport } from "next"
-import { Inter, Nunito } from "next/font/google"
+import localFont from "next/font/local"
 import { ThemeProvider } from "@/components/ui/theme-provider"
 import { SEO_SITE_URL, SITE_URL } from "@/lib/site"
 
-// Body / UI text.
-const inter = Inter({
-  subsets: ["latin"],
+// Keep the current fonts without downloading them during the build.
+const inter = localFont({
+  src: "./fonts/inter.woff2",
+  weight: "100 900",
+  style: "normal",
   display: "swap",
   variable: "--font-inter",
 })
 
-// Headings. Nunito replaces Plus Jakarta Sans: it is a rounded-terminal face,
-// which is what makes a heading read as friendly rather than corporate, and it
-// carries weight 800/900 without turning into a solid black slab. Only the
-// weights the type scale actually asks for are loaded.
-const nunito = Nunito({
-  subsets: ["latin"],
+const nunito = localFont({
+  src: "./fonts/nunito.woff2",
+  weight: "600 900",
+  style: "normal",
   display: "swap",
-  weight: ["600", "700", "800", "900"],
   variable: "--font-display",
 })
 
