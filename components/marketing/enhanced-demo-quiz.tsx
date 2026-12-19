@@ -52,8 +52,14 @@ export function EnhancedDemoQuiz() {
 
   useEffect(() => {
     // Check localStorage for demo attempts
-    const attempts = parseInt(localStorage.getItem("demoAttempts") || "0")
-    setAnswers(new Array(attempts).fill({ correct: false }))
+    try {
+      const attempts = Number(localStorage.getItem("demoAttempts"))
+      if (Number.isInteger(attempts) && attempts > 0) {
+        setAnswers(new Array(Math.min(attempts, DEMO_LIMIT)).fill({ correct: false }))
+      }
+    } catch {
+      // The sample remains playable if browser storage is blocked.
+    }
 
     // Fetch real questions from API
     fetch("/api/demo-questions")
@@ -81,7 +87,11 @@ export function EnhancedDemoQuiz() {
     const isCorrect = index === question.correct
     const newAnswers = [...answers, { correct: isCorrect }]
     setAnswers(newAnswers)
-    localStorage.setItem("demoAttempts", newAnswers.length.toString())
+    try {
+      localStorage.setItem("demoAttempts", newAnswers.length.toString())
+    } catch {
+      // Keep the limit for this page visit without storage.
+    }
   }
 
   const nextQuestion = () => {

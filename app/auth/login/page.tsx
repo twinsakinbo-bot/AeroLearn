@@ -1,5 +1,7 @@
 "use client"
 
+import { useCookieChoice } from "@/components/ui/cookie-consent"
+import { SAVED_ACCOUNTS_KEY } from "@/lib/cookie-preferences"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -101,10 +103,16 @@ export default function LoginPage() {
   const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([])
   const [showSaved, setShowSaved] = useState(false)
 
+  const cookieChoice = useCookieChoice()
+
   useEffect(() => {
-    setMounted(true)
+    if (cookieChoice !== "optional") {
+      setSavedAccounts([])
+      setShowSaved(false)
+      return
+    }
     try {
-      const raw = localStorage.getItem("saved-accounts")
+      const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY)
       const parsed: SavedAccount[] = raw ? JSON.parse(raw) : []
       if (parsed?.length) {
         setSavedAccounts(parsed)
@@ -114,6 +122,10 @@ export default function LoginPage() {
       // Unreadable storage is not worth reporting — the form still works.
     }
 
+  }, [cookieChoice])
+
+  useEffect(() => {
+    setMounted(true)
     // Google sign-in comes back through /auth/callback, which sets the session
     // cookie before this page loads; the profile row is created by a trigger, so
     // ensureProfile is only a safety net for accounts made before it existed.
@@ -244,7 +256,7 @@ export default function LoginPage() {
     )
   }
 
-  const pickingAccount = showSaved && savedAccounts.length > 0
+  const pickingAccount = cookieChoice === "optional" && showSaved && savedAccounts.length > 0
 
   return (
     <AuthShell
@@ -425,6 +437,9 @@ export default function LoginPage() {
           </button>
         </>
       )}
+      <p className="mt-5 text-center text-sm text-muted">
+        <Link href="/legal/cookies#cookie-settings" className="underline">Cookie settings</Link>
+      </p>
     </AuthShell>
   )
 }

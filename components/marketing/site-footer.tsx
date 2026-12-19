@@ -29,6 +29,7 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
       { href: "/legal/terms", label: "Terms of service" },
       { href: "/legal/privacy", label: "Privacy policy" },
       { href: "/legal/cookies", label: "Cookie policy" },
+      { href: "/legal/cookies#cookie-settings", label: "Cookie settings" },
       { href: "/legal/refunds", label: "Refund policy" },
     ],
   },

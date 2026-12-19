@@ -23,7 +23,6 @@ import { Section, SectionHeading } from "@/components/ui/section"
 import { SITE_URL, siteUrl } from "@/lib/site"
 import { cn } from "@/lib/utils"
 import { WhatsAppButton } from "@/components/marketing/whatsapp-button"
-import { ExitIntentPopup } from "@/components/marketing/exit-intent-popup"
 import { ExamCountdown } from "@/components/marketing/exam-countdown"
 import { PublicLeaderboard } from "@/components/marketing/public-leaderboard"
 import { EnhancedDemoQuiz } from "@/components/marketing/enhanced-demo-quiz"
@@ -98,7 +97,6 @@ export default function LandingPage() {
   return (
     <MarketingShell>
       <WhatsAppButton />
-      <ExitIntentPopup />
       <ExamCountdown />
       <script
         type="application/ld+json"

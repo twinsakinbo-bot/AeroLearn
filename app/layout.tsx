@@ -2,6 +2,7 @@ import "./globals.css"
 
 import { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
+import { CookieConsentBanner } from "@/components/ui/cookie-consent"
 import { ThemeProvider } from "@/components/ui/theme-provider"
 import { SEO_SITE_URL, SITE_URL } from "@/lib/site"
 
@@ -111,7 +112,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <CookieConsentBanner />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   )

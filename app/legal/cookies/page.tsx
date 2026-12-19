@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 
+import { CookiePreferenceSettings } from "@/components/ui/cookie-consent"
 import { LegalShell } from "../legal-shell"
 
 export const metadata: Metadata = {
@@ -10,16 +11,24 @@ export const metadata: Metadata = {
 
 const KINDS = [
   {
+    label: "Your choices and the sample quiz — functional",
+    body: "We store your cookie choice in this browser. The public sample quiz can keep a local count of answered questions to apply its demo limit.",
+  },
+  {
+    label: "Remembered accounts — optional",
+    body: "If you allow account memory, this browser may save your email address, display name and profile image link for the sign-in picker. It does not store your password for this feature.",
+  },
+  {
     label: "Authentication — essential",
-    body: "Supabase Auth stores your session in a cookie so you stay signed in between visits. Without it you would have to log in every time you open the app. It is not used to track you.",
+    body: "Supabase Auth uses session cookies for sign-in. The essential-only option does not remove those cookies.",
   },
   {
     label: "Preferences — functional",
     body: "Your theme (light or night study) and whether the sidebar is collapsed are kept in your browser's local storage, so the app looks the same each time you return.",
   },
   {
-    label: "Offline cache — functional",
-    body: "AeroLearn installs a service worker that keeps recently opened lessons in your browser's cache so they still open when your connection drops. Clearing site data removes it.",
+    label: "Site files — functional",
+    body: "A service worker may cache public website assets such as fonts and scripts. It is not used to store private lessons, API responses or sign-in pages.",
   },
 ]
 
@@ -27,11 +36,12 @@ export default function CookiePolicyPage() {
   return (
     <LegalShell
       title="Cookie policy"
-      lede="The short version: we use cookies to keep you signed in and to remember your settings. None of them are for advertising, and none of them track you across other sites."
-      updated="4 September 2026"
-      isoUpdated="2026-09-04"
+      lede="Essential cookies keep you signed in. Remembering account details for quicker sign-in is optional and off unless you allow it."
+      updated="19 December 2026"
+      isoUpdated="2026-12-19"
       current="/legal/cookies"
     >
+      <CookiePreferenceSettings />
       <section>
         <h2>What cookies are</h2>
         <p>

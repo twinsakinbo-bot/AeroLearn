@@ -1,5 +1,6 @@
 "use client"
 
+import { getCookieChoice, SAVED_ACCOUNTS_KEY } from "@/lib/cookie-preferences"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -202,11 +203,12 @@ function NavSections({
 
 /** Feeds the account picker on the sign-in screen. Best effort only. */
 function rememberAccount(email: string | null, displayName: string, photoURL: string) {
+  if (getCookieChoice() !== "optional") return
   try {
-    const raw = localStorage.getItem("saved-accounts")
+    const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY)
     const saved: { email?: string | null }[] = raw ? JSON.parse(raw) : []
     const next = [{ email, displayName, photoURL }, ...saved.filter((a) => a.email !== email)]
-    localStorage.setItem("saved-accounts", JSON.stringify(next.slice(0, 5)))
+    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(next.slice(0, 5)))
   } catch {
     // Storage may be blocked or full. The picker is a convenience, not a
     // requirement, so there is nothing worth telling the student here.
@@ -643,6 +645,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <Link href="/app/settings" role="menuitem" className={MENU_ROW}>
                   <Settings size={17} strokeWidth={2} aria-hidden="true" />
                   Settings
+                </Link>
+                <Link href="/legal/cookies#cookie-settings" role="menuitem" className={MENU_ROW}>
+                  Cookie settings
                 </Link>
                 {isAdmin && (
                   <Link href="/admin" role="menuitem" className={MENU_ROW}>
