@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { createGateway, gatewayAlocAutomationReady, gatewayLessonAutomationReady, TEXT_MODEL, VOICE_MODEL } from "../lib/vercel-ai-gateway"
+import { createGateway, gatewayAlocAutomationReady, gatewayLessonAutomationReady, TEXT_MODEL, gatewayVoiceReady } from "../lib/vercel-ai-gateway"
 
 const enabled = {
-  VERCEL: "1", AEROLEARN_GATEWAY_ENABLED: "true", AEROLEARN_GATEWAY_CREDITS_VERIFIED: "true",
+  VERCEL: "1", AEROLEARN_GATEWAY_ENABLED: "true", AEROLEARN_GATEWAY_FUNDING_MODE: "free-tier-only", AEROLEARN_GATEWAY_CREDITS_VERIFIED: "true",
   AEROLEARN_GATEWAY_PRIVACY_APPROVED: "true",
 }
 const text = { role: "user", content: "Explain photosynthesis in a sentence." } as const
@@ -21,7 +21,7 @@ function fixture(env: NodeJS.ProcessEnv, response = () => Response.json({ choice
 }
 
 test("missing verification stops before credentials or any provider call", async () => {
-  for (const gate of ["AEROLEARN_GATEWAY_ENABLED", "AEROLEARN_GATEWAY_CREDITS_VERIFIED", "AEROLEARN_GATEWAY_PRIVACY_APPROVED", "VERCEL"]) {
+  for (const gate of ["AEROLEARN_GATEWAY_ENABLED", "AEROLEARN_GATEWAY_FUNDING_MODE", "AEROLEARN_GATEWAY_CREDITS_VERIFIED", "AEROLEARN_GATEWAY_PRIVACY_APPROVED", "VERCEL"]) {
     const f = fixture({ ...enabled, [gate]: "" })
     await assert.rejects(f.api.chat({ messages: [text] }), /503/)
     assert.equal(f.calls.length, 0)
@@ -54,18 +54,12 @@ test("wrong model, excess output or a billing/privacy denial never uses another 
   assert.equal(f.calls.length, 1)
 })
 
-test("voice separately gated and uses Vercel's JSON transcription endpoint", async () => {
-  const file = new File([Buffer.from([1, 2, 3])], "sample.webm", {type:"audio/webm"})
-  const f = fixture(enabled)
-  await assert.rejects(f.api.transcribe(file), /503/)
+test("voice remains off even if an old flag says enabled; never call a priced model", async () => {
+  const f = fixture({ ...enabled, AEROLEARN_GATEWAY_VOICE_APPROVED: "true" })
+  assert.equal(gatewayVoiceReady(), false)
+  await assert.rejects(f.api.transcribe(new File(["sample"], "sample.webm", { type: "audio/webm" })), /503/)
   assert.equal(f.calls.length, 0)
-  const v = fixture({ ...enabled, AEROLEARN_GATEWAY_VOICE_APPROVED:"true" }, () => Response.json({ text:" A sample transcript. " }))
-  assert.equal(await v.api.transcribe(file), "A sample transcript.")
-  const c = v.calls[0]
-  assert.equal(c.url, "https://ai-gateway.vercel.sh/v4/ai/transcription-model")
-  assert.equal(new Headers(c.req.headers).get("ai-model-id"), VOICE_MODEL)
-  assert.equal(c.body.audio, "AQID")
-  assert.equal(c.body.mediaType, "audio/webm")
+  assert.equal(f.tokens(), 0)
 })
 
 test("the gateway cannot automatically publish a lesson; ALOC cron has separate rights and scheduling gates", () => {

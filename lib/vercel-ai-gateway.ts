@@ -1,9 +1,7 @@
 /** Wire adapter, kept separate from credential sourcing so tests need no real account. */
 export const TEXT_MODEL = "google/gemini-2.5-flash-lite"
-export const VOICE_MODEL = "openai/gpt-4o-mini-transcribe"
 const BASE = "https://ai-gateway.vercel.sh"
 const MAX_OUTPUT = 16_384
-const MAX_AUDIO = 8 * 1024 * 1024
 
 type Content = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
 type Message = { role: "system" | "user" | "assistant"; content: string | Content[] }
@@ -19,13 +17,15 @@ export class AiGatewayError extends Error {
 
 export function gatewayReady(env: NodeJS.ProcessEnv) {
   return env.AEROLEARN_GATEWAY_ENABLED === "true" &&
+    env.AEROLEARN_GATEWAY_FUNDING_MODE === "free-tier-only" &&
     env.AEROLEARN_GATEWAY_CREDITS_VERIFIED === "true" &&
     env.AEROLEARN_GATEWAY_PRIVACY_APPROVED === "true" &&
     (Boolean(env.AI_GATEWAY_API_KEY?.trim()) || env.VERCEL === "1")
 }
 
-export function gatewayVoiceReady(env: NodeJS.ProcessEnv) {
-  return gatewayReady(env) && env.AEROLEARN_GATEWAY_VOICE_APPROVED === "true"
+// There is no approved no-cost voice model for student recordings.
+export function gatewayVoiceReady() {
+  return false
 }
 
 export function gatewayAlocReviewReady(env: NodeJS.ProcessEnv) {
@@ -85,20 +85,8 @@ export function createGateway(options: {
       if (typeof choice?.message?.content !== "string" || !choice.message.content.trim()) throw new AiGatewayError()
       return { choices: [{ message: { content: choice.message.content }, finish_reason: choice.finish_reason }] }
     },
-    async transcribe(file: File) {
-      if (!gatewayVoiceReady(env)) throw new AiGatewayError(503)
-      if (!file.size || file.size > MAX_AUDIO || file.type !== "audio/webm") throw new AiGatewayError(400)
-      const data = await send("/v4/ai/transcription-model", {
-        audio: Buffer.from(await file.arrayBuffer()).toString("base64"),
-        mediaType: file.type,
-        providerOptions: policy("openai"),
-      }, 60_000, {
-        "ai-gateway-protocol-version": "0.0.1",
-        "ai-transcription-model-specification-version": "4",
-        "ai-model-id": VOICE_MODEL,
-      }) as { text?: unknown } | null
-      if (typeof data?.text !== "string" || !data.text.trim()) throw new AiGatewayError()
-      return data.text.trim().slice(0, 4000)
+    async transcribe(_file: File): Promise<string> {
+      throw new AiGatewayError(503)
     },
   }
 }

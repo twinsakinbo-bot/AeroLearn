@@ -19,7 +19,7 @@ const client = createGateway({
 })
 
 export const aiConfigured = () => gatewayReady(process.env)
-export const aiVoiceConfigured = () => gatewayVoiceReady(process.env)
+export const aiVoiceConfigured = () => gatewayVoiceReady()
 export const aiAlocReviewConfigured = () => gatewayAlocReviewReady(process.env)
 export const aiAlocAutomationConfigured = () => gatewayAlocAutomationReady(process.env)
 export const aiLessonAutomationConfigured = () => gatewayLessonAutomationReady(process.env)

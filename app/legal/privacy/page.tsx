@@ -179,7 +179,7 @@ export default function PrivacyPolicyPage() {
       <section>
         <h2>5. AI features and what reaches them</h2>
         <p>
-          When AI is enabled, the tutor, essay grader, flashcard generator and quiz generator send your request through <strong>Vercel AI Gateway</strong>. Google handles text and images. If voice notes are enabled, OpenAI transcribes them before the transcript is sent to the tutor.
+          When AI is enabled, the tutor, essay grader, flashcard generator and quiz generator send your request through <strong>Vercel AI Gateway</strong>. Google handles text and images. Voice notes are currently disabled in this version.
         </p>
         <p>What is sent is limited to what the feature needs:</p>
         <ul>
@@ -187,12 +187,11 @@ export default function PrivacyPolicyPage() {
           <li>The lesson or question you are working on, so the answer is about the right topic</li>
           <li>The essay text you submitted for grading</li>
           <li>
-            For a photo or voice note, the file itself — a voice note is transcribed first, and the
-            transcript is what the model sees
+            For a question about an uploaded photo, the image itself.
           </li>
         </ul>
         <p>
-          We do not send your account profile or Google sign-in data with these requests. Text, images or recordings can contain anything you include, so avoid adding personal details. We request that providers do not use these inputs for training; this does not mean the providers never retain information. Treat AI answers as
+          We do not send your account profile or Google sign-in data with these requests. Text or images can contain anything you include, so avoid adding personal details. We request that providers do not use these inputs for training; this does not mean the providers never retain information. Treat AI answers as
           study help rather than fact: they can be wrong, and they are not a substitute for your
           teacher.
         </p>
@@ -214,7 +213,7 @@ export default function PrivacyPolicyPage() {
             <strong>Vercel</strong> — hosting and content delivery for the website and API.
           </li>
           <li>
-            <strong>Vercel AI Gateway, Google and OpenAI</strong> — AI processing when the applicable features in section 5 are enabled.
+            <strong>Vercel AI Gateway and Google</strong> — AI processing when the applicable features in section 5 are enabled.
           </li>
           <li>
             <strong>Resend</strong> — sending transactional email (verification, password reset,
