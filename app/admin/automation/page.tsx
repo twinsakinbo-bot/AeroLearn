@@ -23,7 +23,7 @@ type Outcome = {
 }
 type Status = {
   lessonJob: { lastResults: Outcome[]; history: Outcome[]; sourceErrors: string[] }
-  alocJob: { lastResult: Outcome | null; history: Outcome[] }
+  alocJob: { paused?: boolean; lastResult: Outcome | null; history: Outcome[] }
   email: { lastSentDay: string | null }
   counts: { published: number; awaitingReview: number; needsRevision: number; pendingReceipts: number }
   configured: { lessons: boolean; aloc: boolean; email: boolean; webSearch: boolean; webSearchProvider: string }
@@ -32,7 +32,7 @@ type Status = {
 
 const JOBS = [
   { id: "lessons", label: "Lessons", path: "/api/automation/lessons", icon: BookOpen, description: "Plan, write, and AI review up to three NERDC lesson steps." },
-  { id: "aloc", label: "ALOC questions", path: "/api/automation/aloc", icon: Database, description: "Fetch one batch, remove flagged questions, and skip duplicates." },
+  { id: "aloc", label: "ALOC bank refresh", path: "/api/automation/aloc", icon: Database, description: "Previous ALOC refresh results remain available below. Existing practice is unchanged." },
   { id: "email", label: "Admin email", path: "/api/automation/status-email", icon: Mail, description: "Send the receipt queue and latest job results to the admin email." },
 ] as const
 
@@ -115,13 +115,14 @@ export default function AutomationPage() {
           {JOBS.map((job) => {
             const schedule = status.schedules.find((item) => item.path === job.path)?.schedule
             const configured = status.configured[job.id]
+            const paused = job.id === "aloc" && status.alocJob.paused === true
             const Icon = job.icon
             return <div key={job.id} className="card flex flex-col p-5">
               <div className="flex items-center gap-3"><Icon size={21} className="text-accent" /><h2 className="text-h4 text-foreground">{job.label}</h2></div>
               <p className="mt-3 flex-1 text-body-sm text-muted">{job.description}</p>
-              <p className="mt-4 text-caption text-muted">Daily around {schedule ? lagosTime(schedule) : "the configured time"}. Vercel Hobby may run within the scheduled hour.</p>
-              <p className={`mt-2 text-caption font-semibold ${configured ? "text-success" : "text-warn"}`}>{configured ? "Ready" : "Missing server setup"}</p>
-              <button type="button" disabled={!configured || Boolean(running)} onClick={() => void run(job.path, job.label)} className="btn-primary btn-sm mt-4 w-full">
+              <p className="mt-4 text-caption text-muted">{paused ? "Not scheduled." : `Daily around ${schedule ? lagosTime(schedule) : "the configured time"}. Vercel Hobby may run within the scheduled hour.`}</p>
+              <p className={`mt-2 text-caption font-semibold ${configured ? "text-success" : "text-warn"}`}>{paused ? "Paused" : configured ? "Ready" : "Missing server setup"}</p>
+              <button type="button" disabled={paused || !configured || Boolean(running)} onClick={() => void run(job.path, job.label)} className="btn-primary btn-sm mt-4 w-full">
                 {running === job.path ? <Loader2 size={15} className="animate-spin" /> : <Activity size={15} />} Run now
               </button>
             </div>

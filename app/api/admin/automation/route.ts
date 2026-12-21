@@ -29,6 +29,7 @@ export async function GET(request: Request) {
       updatedAt: lessons.updatedAt || null,
     },
     alocJob: {
+      paused: true,
       lastResult: aloc.lastResult || null,
       history: Array.isArray(aloc.history) ? aloc.history.slice(-30).reverse() : aloc.lastResult ? [aloc.lastResult] : [],
       updatedAt: aloc.updatedAt || null,
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
     counts: { published: count("published"), awaitingReview: count("awaiting_ai_review"), needsRevision: count("needs_revision"), pendingReceipts: receipts.size },
     configured: {
       lessons: Boolean(process.env.CRON_SECRET && (process.env.COARENA_API_KEY || process.env.AETHER_API_KEY)),
-      aloc: Boolean(process.env.CRON_SECRET && process.env.ALOC_ACCESS_TOKEN && (process.env.COARENA_API_KEY || process.env.AETHER_API_KEY)),
+      aloc: false,
       email: Boolean(process.env.CRON_SECRET && process.env.RESEND_API_KEY),
       webSearch: webSearchConfigured(),
       webSearchProvider: webSearchProvider(),
