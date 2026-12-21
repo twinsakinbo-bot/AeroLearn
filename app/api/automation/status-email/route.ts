@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 
+import { describeAlocAutomation } from "@/lib/automation-status"
+
 import { requireSchedulerOrAdmin } from "@/lib/api-auth"
 import { sendAdminNotification } from "@/lib/admin-notifications"
 import { getAdminDb } from "@/lib/db-admin"
@@ -37,9 +39,7 @@ async function execute(request: Request) {
     : lessonRuns.some((run: any) => run.action)
       ? lessonRuns.map((run: any) => `${run.classLevel} ${run.subject}${run.topicTitle ? ` — ${run.topicTitle}` : ""}: ${run.status}${run.error ? ` (${run.error})` : ""}`).join("; ")
       : "The scheduled lesson writer has not run yet."
-  const alocDescription = questions.status
-    ? `${questions.examType || ""} ${questions.subject || ""} ${questions.year || ""}: ${questions.status}; ${questions.imported || 0} imported, ${questions.removedByReview || 0} removed by AI review${questions.error ? ` (${questions.error})` : ""}.`
-    : "The scheduled ALOC sync has not run yet."
+  const alocDescription = describeAlocAutomation(questions)
   const sent = await sendAdminNotification({
     subject: `AeroLearn admin update: ${pending} receipt${pending === 1 ? "" : "s"} pending`,
     heading: "Your AeroLearn work queue",
