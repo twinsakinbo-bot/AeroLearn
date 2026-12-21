@@ -21,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react"
 
+import { PreviewNavBar } from "@/components/preview/PreviewNavBar"
 import { Badge } from "@/components/ui/badge"
 import { Logo } from "@/components/ui/logo"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
@@ -379,25 +380,7 @@ export function TimedMockPreviewHarness() {
       </header>
 
       <main id="main" className="container-page space-y-6 py-6 sm:py-8">
-        {/* Clean wrapping preview switcher links (zero header crowding at 360px) */}
-        <nav
-          aria-label="Preview screens"
-          className="flex flex-wrap items-center gap-2 border-b border-hairline pb-4"
-        >
-          <Link href="/preview/mock-subject-picker" className="btn-secondary min-h-[44px] text-caption">
-            Subject picker
-          </Link>
-          <Link href="/preview/onboarding-and-mocks" className="btn-secondary min-h-[44px] text-caption">
-            Setup &amp; rules
-          </Link>
-          <Link
-            href="/preview/timed-mock"
-            aria-current="page"
-            className="btn-primary min-h-[44px] text-caption"
-          >
-            Timed mock
-          </Link>
-        </nav>
+        <PreviewNavBar active="timed-mock" />
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>

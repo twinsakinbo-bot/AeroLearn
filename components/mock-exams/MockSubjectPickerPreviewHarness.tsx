@@ -5,6 +5,7 @@ import Link from "next/link"
 import { FlaskConical, ShieldCheck } from "lucide-react"
 
 import { MockSubjectPicker } from "@/components/mock-exams/MockSubjectPicker"
+import { PreviewNavBar } from "@/components/preview/PreviewNavBar"
 import { Badge } from "@/components/ui/badge"
 import { Logo } from "@/components/ui/logo"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
@@ -150,24 +151,14 @@ export function MockSubjectPickerPreviewHarness() {
             </Badge>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href="/preview/onboarding-and-mocks"
-              className="btn-secondary hidden min-h-[44px] sm:inline-flex"
-            >
-              Test setup &amp; rules
-            </Link>
-            <Link
-              href="/preview/timed-mock"
-              className="btn-secondary hidden min-h-[44px] md:inline-flex"
-            >
-              Timed mock
-            </Link>
             <ThemeToggle className="h-11 w-11 shrink-0" />
           </div>
         </div>
       </header>
 
       <main id="main" className="container-page space-y-6 py-6 sm:py-8">
+        <PreviewNavBar active="subject-picker" />
+
         <div>
           <p className="eyebrow mb-2">Preview only · Live site unchanged</p>
           <h1 className="text-h1 text-foreground">Mock subject picker</h1>
