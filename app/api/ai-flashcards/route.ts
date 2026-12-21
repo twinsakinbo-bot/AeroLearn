@@ -14,7 +14,7 @@
  * a long lesson had no room to answer in.
  */
 import { NextResponse } from "next/server"
-import { aiConfigured, aiModel, chatCompletion } from "@/lib/ai-provider"
+import { aiConfigured, aiLessonTextOnly, aiModel, chatCompletion } from "@/lib/ai-provider"
 
 import { parseAiRows } from "@/lib/ai-json"
 import { requireUser } from "@/lib/api-auth"
@@ -104,6 +104,7 @@ async function ask(prompt: string, jsonMode: boolean): Promise<string> {
 export async function POST(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
+  if (aiLessonTextOnly()) return NextResponse.json({ error: "Only the lesson text tutor is available right now." }, { status: 503 })
   const limited = await enforceAiRateLimit(gate.uid)
   if (limited) return limited
 

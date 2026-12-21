@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { aiConfigured, aiVisionModel, chatCompletion } from "@/lib/ai-provider"
+import { aiConfigured, aiLessonTextOnly, aiVisionModel, chatCompletion } from "@/lib/ai-provider"
 
 import { getAdminAuth, getAdminDb } from "@/lib/db-admin"
 import { isProUser } from "@/lib/plan-access"
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Your session has expired." }, { status: 401 })
   }
 
+  if (aiLessonTextOnly()) return NextResponse.json({ error: "Only the lesson text tutor is available right now." }, { status: 503 })
   try {
     const profile = await getAdminDb().collection("users").doc(uid).get()
     if (!isProUser(profile.data())) {

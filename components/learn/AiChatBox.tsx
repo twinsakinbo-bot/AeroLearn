@@ -121,7 +121,7 @@ export function AiChatBox({
       const res = await fetch("/api/ai-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ topicTitle, subject, content, userMessage: question }),
+        body: JSON.stringify({ lessonId, topicTitle, subject, content, userMessage: question }),
       })
       const data = await res.json()
       if (!res.ok || !data.reply) throw new Error(data.error || "No answer came back.")

@@ -15,8 +15,17 @@ export class AiGatewayError extends Error {
   }
 }
 
-export function gatewayReady(env: NodeJS.ProcessEnv) {
-  return env.AEROLEARN_GATEWAY_ENABLED === "true" &&
+type GatewayScope = "general" | "lesson-text"
+
+export function gatewayLessonTextOnly(env: NodeJS.ProcessEnv) {
+  return env.AEROLEARN_GATEWAY_ROLLOUT === "lesson-text-only"
+}
+
+export function gatewayReady(env: NodeJS.ProcessEnv, scope: GatewayScope = "general") {
+  const scopeMatches = scope === "lesson-text"
+    ? gatewayLessonTextOnly(env)
+    : !env.AEROLEARN_GATEWAY_ROLLOUT
+  return scopeMatches && env.AEROLEARN_GATEWAY_ENABLED === "true" &&
     env.AEROLEARN_GATEWAY_FUNDING_MODE === "free-tier-only" &&
     env.AEROLEARN_GATEWAY_CREDITS_VERIFIED === "true" &&
     env.AEROLEARN_GATEWAY_PRIVACY_APPROVED === "true" &&
@@ -49,14 +58,14 @@ export function createGateway(options: {
   // Free-credit teams can enforce no-training per request; retention is separately reviewed.
   const policy = (only: string) => ({ gateway: { only: [only], order: [only], models: [], disallowPromptTraining: true } })
 
-  async function send(path: string, body: unknown, timeout: number, extra: Record<string, string> = {}) {
-    if (!gatewayReady(env)) throw new AiGatewayError(503)
+  async function send(path: string, body: unknown, timeout: number, scope: GatewayScope) {
+    if (!gatewayReady(env, scope)) throw new AiGatewayError(503)
     try {
       const bearer = await token()
       if (!bearer) throw new AiGatewayError(503)
       const response = await fetcher(BASE + path, {
         method: "POST",
-        headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json", ...extra },
+        headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
         body: JSON.stringify(body),
         cache: "no-store",
         redirect: "error",
@@ -71,20 +80,31 @@ export function createGateway(options: {
     }
   }
 
+  async function chat(
+    { messages, model, max_tokens, temperature, response_format }: ChatOptions,
+    timeout: number,
+    scope: GatewayScope,
+  ): Promise<Reply> {
+    if (scope === "lesson-text" && messages.some(({ content }) => typeof content !== "string")) {
+      throw new AiGatewayError(400)
+    }
+    if (model && model !== TEXT_MODEL) throw new AiGatewayError(503)
+    if (max_tokens !== undefined && (!Number.isInteger(max_tokens) || max_tokens <= 0 || max_tokens > MAX_OUTPUT)) {
+      throw new AiGatewayError(400)
+    }
+    const data = await send("/v1/chat/completions", {
+      model: TEXT_MODEL, messages, max_tokens: max_tokens ?? 1800, temperature, response_format,
+      providerOptions: policy("vertex"),
+    }, timeout, scope) as Partial<Reply> | null
+    const choice = data?.choices?.[0]
+    if (typeof choice?.message?.content !== "string" || !choice.message.content.trim()) throw new AiGatewayError()
+    return { choices: [{ message: { content: choice.message.content }, finish_reason: choice.finish_reason }] }
+  }
+
   return {
-    async chat({ messages, model, max_tokens, temperature, response_format }: ChatOptions, timeout = 60_000): Promise<Reply> {
-      if (model && model !== TEXT_MODEL) throw new AiGatewayError(503)
-      if (max_tokens !== undefined && (!Number.isInteger(max_tokens) || max_tokens <= 0 || max_tokens > MAX_OUTPUT)) {
-        throw new AiGatewayError(400)
-      }
-      const data = await send("/v1/chat/completions", {
-        model: TEXT_MODEL, messages, max_tokens: max_tokens ?? 1800, temperature, response_format,
-        providerOptions: policy("vertex"),
-      }, timeout) as Partial<Reply> | null
-      const choice = data?.choices?.[0]
-      if (typeof choice?.message?.content !== "string" || !choice.message.content.trim()) throw new AiGatewayError()
-      return { choices: [{ message: { content: choice.message.content }, finish_reason: choice.finish_reason }] }
-    },
+    chat: (options: ChatOptions, timeout = 60_000) => chat(options, timeout, "general"),
+    lessonText: (messages: Array<{ role: "system" | "user"; content: string }>) =>
+      chat({ messages }, 60_000, "lesson-text"),
     async transcribe(_file: File): Promise<string> {
       throw new AiGatewayError(503)
     },

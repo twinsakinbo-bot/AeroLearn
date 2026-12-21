@@ -70,3 +70,38 @@ test("the gateway cannot automatically publish a lesson; ALOC cron has separate 
   assert.equal(gatewayAlocAutomationReady({ ...enabled, AEROLEARN_GATEWAY_ALOC_SYNC_ENABLED:"true" }), false)
   assert.equal(gatewayAlocAutomationReady({ ...enabled, AEROLEARN_GATEWAY_ALOC_SYNC_ENABLED:"true", AEROLEARN_GATEWAY_ALOC_REVIEW_APPROVED:"true" }), true)
 })
+
+test("restricted rollout cannot dispatch general chat or enable staff and ALOC AI even if opted in", async () => {
+  const env = {
+    ...enabled, AEROLEARN_GATEWAY_ROLLOUT: "lesson-text-only",
+    AEROLEARN_GATEWAY_ALOC_SYNC_ENABLED: "true", AEROLEARN_GATEWAY_ALOC_REVIEW_APPROVED: "true",
+    AEROLEARN_GATEWAY_LESSON_AUTOMATION_ENABLED: "true",
+  }
+  const f = fixture(env)
+  await assert.rejects(f.api.chat({ messages: [text] }), /503/)
+  assert.equal(gatewayAlocAutomationReady(env), false)
+  assert.equal(gatewayLessonAutomationReady(env), false)
+  assert.equal(f.calls.length, 0)
+  assert.equal(f.tokens(), 0)
+  await f.api.lessonText([text])
+  assert.equal(f.calls.length, 1)
+  assert.equal(typeof f.calls[0].body.messages[0].content, "string")
+})
+
+test("restricted rollout is not inferred from a typo and still needs all gate attestations", async () => {
+  for (const env of [
+    enabled,
+    { ...enabled, AEROLEARN_GATEWAY_ROLLOUT: "lesson-text-onyl" },
+    { ...enabled, AEROLEARN_GATEWAY_ROLLOUT: "lesson-text-only", AEROLEARN_GATEWAY_ENABLED: "false" },
+    { ...enabled, AEROLEARN_GATEWAY_ROLLOUT: "lesson-text-only", AEROLEARN_GATEWAY_PRIVACY_APPROVED: "" },
+    { ...enabled, AEROLEARN_GATEWAY_ROLLOUT: "lesson-text-only", AEROLEARN_GATEWAY_CREDITS_VERIFIED: "" },
+  ]) {
+    const f = fixture(env)
+    await assert.rejects(f.api.lessonText([text]), /503/)
+    assert.equal(f.calls.length, 0)
+    assert.equal(f.tokens(), 0)
+  }
+  const typo = fixture({ ...enabled, AEROLEARN_GATEWAY_ROLLOUT: "lesson-text-onyl" })
+  await assert.rejects(typo.api.chat({ messages: [text] }), /503/)
+  assert.equal(typo.calls.length, 0)
+})

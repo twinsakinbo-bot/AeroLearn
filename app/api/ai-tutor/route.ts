@@ -8,7 +8,7 @@
  * up a bill either.
  */
 import { NextResponse } from 'next/server'
-import { aiConfigured, aiModel, chatCompletion } from "@/lib/ai-provider"
+import { aiConfigured, aiLessonTextOnly, aiModel, chatCompletion } from "@/lib/ai-provider"
 
 import { requireUser } from '@/lib/api-auth'
 import { enforceAiRateLimit } from '@/lib/ai-rate-limit'
@@ -20,6 +20,7 @@ const cap = (value: unknown, limit: number) => String(value ?? "").slice(0, limi
 export async function POST(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
+  if (aiLessonTextOnly()) return NextResponse.json({ error: "Only the lesson text tutor is available right now." }, { status: 503 })
   const limited = await enforceAiRateLimit(gate.uid)
   if (limited) return limited
 

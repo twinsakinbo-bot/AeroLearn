@@ -2,7 +2,7 @@ import "server-only"
 import { headers } from "next/headers"
 import {
   createGateway, gatewayAlocAutomationReady, gatewayAlocReviewReady, gatewayLessonAutomationReady,
-  gatewayReady, gatewayVoiceReady, TEXT_MODEL,
+  gatewayLessonTextOnly, gatewayReady, gatewayVoiceReady, TEXT_MODEL,
 } from "./vercel-ai-gateway"
 
 const client = createGateway({
@@ -19,6 +19,8 @@ const client = createGateway({
 })
 
 export const aiConfigured = () => gatewayReady(process.env)
+export const aiLessonTextOnly = () => gatewayLessonTextOnly(process.env)
+export const aiLessonTextConfigured = () => gatewayReady(process.env, "lesson-text")
 export const aiVoiceConfigured = () => gatewayVoiceReady()
 export const aiAlocReviewConfigured = () => gatewayAlocReviewReady(process.env)
 export const aiAlocAutomationConfigured = () => gatewayAlocAutomationReady(process.env)
@@ -26,4 +28,5 @@ export const aiLessonAutomationConfigured = () => gatewayLessonAutomationReady(p
 export const aiModel = TEXT_MODEL
 export const aiVisionModel = TEXT_MODEL
 export const chatCompletion = client.chat
+export const lessonTextCompletion = client.lessonText
 export const transcribeAudio = client.transcribe

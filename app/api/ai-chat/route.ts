@@ -17,12 +17,16 @@
  * request with a `topicTitle` and no `content` returned a 500; every field that
  * reaches the prompt is now length-capped rather than trusted.
  *
- * Left alone deliberately: `llama-3.2-11b-vision-preview` on the image path is a
- * preview model name and may no longer be served. Picking its replacement is a
- * decision about cost and quality, not a bug fix.
+ * The opt-in lesson-text rollout never enters the general chat, media or
+ * reference lookup paths below.
  */
 import { NextResponse } from "next/server"
-import { aiConfigured, aiVoiceConfigured, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
+import { createClient } from "@supabase/supabase-js"
+import {
+  aiConfigured, aiLessonTextConfigured, aiLessonTextOnly, aiVoiceConfigured, aiModel, aiVisionModel,
+  chatCompletion, lessonTextCompletion, transcribeAudio,
+} from "@/lib/ai-provider"
+import { lessonTextMessages, lessonTextReply, parseLessonTextRequest } from "@/lib/ai-lesson-text"
 
 import { requireUser } from "@/lib/api-auth"
 import { enforceAiRateLimit } from "@/lib/ai-rate-limit"
@@ -54,9 +58,44 @@ function webUrlOrNull(raw: unknown): string | null {
   }
 }
 
+async function replyToLessonText(req: Request, uid: string) {
+  const unavailable = () => NextResponse.json(
+    { error: "The lesson tutor is temporarily unavailable." }, { status: 503 },
+  )
+  if (!aiLessonTextConfigured()) return unavailable()
+  const input = parseLessonTextRequest(await req.json().catch(() => null))
+  if (!input) return NextResponse.json(
+    { error: "Open a lesson to send a text question to the tutor." }, { status: 400 },
+  )
+  try {
+    // Use the same authenticated user as the panel to read the stored lesson.
+    // The service role would bypass the lesson collection's read policies.
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    const authorization = req.headers.get("authorization")
+    if (!url || !anonKey || !authorization) return unavailable()
+    const db = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: authorization } },
+    })
+    const { data: lesson, error } = await db.from("lessons")
+      .select("data").eq("id", input.lessonId).maybeSingle()
+    if (error) return unavailable()
+    const messages = lesson?.data ? lessonTextMessages(lesson.data, input.question) : null
+    if (!messages) return NextResponse.json({ error: "This lesson is not available." }, { status: 404 })
+    const limited = await enforceAiRateLimit(uid)
+    if (limited) return limited
+    const completion = await lessonTextCompletion(messages)
+    return NextResponse.json({ reply: lessonTextReply(completion.choices[0].message.content) })
+  } catch {
+    return unavailable()
+  }
+}
+
 export async function POST(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
+  if (aiLessonTextOnly()) return replyToLessonText(req, gate.uid)
   const limited = await enforceAiRateLimit(gate.uid)
   if (limited) return limited
 
