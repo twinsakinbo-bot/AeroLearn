@@ -5,11 +5,13 @@ import { runInNewContext } from "node:vm"
 import ts from "typescript"
 
 import {
+  ALOC_CATALOG_SCENARIOS,
   AlocMetadataCache,
   fetchSimulatedAlocCatalog,
 } from "../lib/aloc-catalog-adapter"
-import { mapSavedSubjectToAlocSlug } from "../lib/mock-subject-catalog"
+import { BOARD_SPECS, MOCK_EXAM_BOARDS, mapSavedSubjectToAlocSlug } from "../lib/mock-subject-catalog"
 import {
+  PREVIEW_PERSONAS,
   defaultSelectedForBoard,
   evaluateSittingSelection,
   isMockPickerPreviewEnabled,
@@ -124,7 +126,7 @@ test("JAMB shortfall and missing English never substitute or inject subjects", (
   })
   assert.equal(commercialSitting.ready, false)
   assert.equal(commercialSitting.mockAttemptsConsumed, 0)
-  assert.match(commercialSitting.blockingReason ?? "", /won't substitute/i)
+  assert.match(commercialSitting.blockingReason ?? "", /won't swap/i)
 
   const noEnglishSaved = Object.freeze(["Mathematics", "Physics", "Chemistry"])
   const noEnglishMatch = matchSavedSubjectsForBoard({ board: "JAMB", savedSubjects: noEnglishSaved, catalog })
@@ -134,7 +136,7 @@ test("JAMB shortfall and missing English never substitute or inject subjects", (
     selectedSavedNames: defaultSelectedForBoard(noEnglishMatch),
   })
   assert.equal(noEnglishSitting.ready, false)
-  assert.match(noEnglishSitting.blockingReason ?? "", /won't silently inject/i)
+  assert.match(noEnglishSitting.blockingReason ?? "", /won't add it without asking/i)
 })
 
 test("WAEC waec_standard_50 flags 41-item Mathematics as unavailable and supports single-paper selection", () => {
@@ -168,7 +170,7 @@ test("WAEC waec_standard_50 flags 41-item Mathematics as unavailable and support
   assert.equal(allVerifiedMatch.items.find((item) => item.savedName === "Mathematics")?.status, "available")
 })
 
-test("NECO shows bank metadata counts honestly while staying unavailable without a verified preset", () => {
+test("NECO keeps bank metadata internally while showing plain unavailable copy without a verified preset", () => {
   const saved = Object.freeze(["Civic Education", "Commerce", "Government", "English Language"])
   const catalog = fetchSimulatedAlocCatalog({ scenario: "all_verified" })
   const match = matchSavedSubjectsForBoard({ board: "NECO", savedSubjects: saved, catalog })
@@ -178,8 +180,52 @@ test("NECO shows bank metadata counts honestly while staying unavailable without
   assert.equal(match.counts.unavailable, 4)
   assert.equal(match.items[0].questionCount, 72)
   assert.equal(match.items[0].unavailableReason, "no_board_preset")
-  assert.match(match.items[0].detail, /72 items/)
+  assert.match(match.items[0].detail, /working to add/i)
   assert.equal(evaluateSittingSelection({ match, selectedSavedNames: ["Civic Education"] }).ready, false)
+})
+
+test("student-facing copy never mentions provider name or internal technical identifiers", () => {
+  const forbidden = /\b(aloc|jamb_utme_180|waec_standard_50|slug|503|429)\b/i
+  const sampleSubjects = Object.freeze([
+    "English Language",
+    "Mathematics",
+    "Physics",
+    "Chemistry",
+    "Accounting",
+    "CRS / IRK",
+    "Agricultural Science",
+    "Civic Education",
+  ])
+
+  for (const board of MOCK_EXAM_BOARDS) {
+    assert.doesNotMatch(BOARD_SPECS[board].formatSummary, forbidden, `formatSummary leaked for ${board}`)
+    for (const scenario of ALOC_CATALOG_SCENARIOS) {
+      const catalog = fetchSimulatedAlocCatalog({ scenario })
+      if (!catalog.ok) {
+        assert.doesNotMatch(catalog.message, forbidden, `catalog error leaked for ${scenario}`)
+      }
+      const match = matchSavedSubjectsForBoard({ board, savedSubjects: sampleSubjects, catalog })
+      if (match.catalogError) {
+        assert.doesNotMatch(match.catalogError, forbidden, `catalogError leaked for ${board}/${scenario}`)
+      }
+      for (const item of match.items) {
+        assert.doesNotMatch(item.statusLabel, forbidden, `statusLabel leaked for ${item.savedName}`)
+        assert.doesNotMatch(item.detail, forbidden, `detail leaked for ${board}/${scenario}/${item.savedName}`)
+      }
+      const sitting = evaluateSittingSelection({
+        match,
+        selectedSavedNames: defaultSelectedForBoard(match),
+      })
+      if (sitting.blockingReason) {
+        assert.doesNotMatch(sitting.blockingReason, forbidden, `blockingReason leaked for ${board}/${scenario}`)
+      }
+    }
+  }
+
+  for (const persona of PREVIEW_PERSONAS) {
+    assert.doesNotMatch(persona.label, forbidden, `persona label leaked for ${persona.id}`)
+    assert.doesNotMatch(persona.summary, forbidden, `persona summary leaked for ${persona.id}`)
+  }
 })
 
 test("lookup failures mark all saved subjects couldn't check and retry recovers cleanly", () => {

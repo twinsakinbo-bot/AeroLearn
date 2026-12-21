@@ -174,7 +174,7 @@ export default function MockExamsPage() {
           }
         | null
       if (!response.ok || !json?.eligibility) {
-        setAvailabilityError(json?.error || "Could not check simulated ALOC availability right now.")
+        setAvailabilityError(json?.error || "Could not check subject availability right now.")
         return
       }
       setAvailability({
@@ -184,7 +184,7 @@ export default function MockExamsPage() {
         savedSubjects: Array.isArray(json.savedSubjects) ? json.savedSubjects : [],
       })
     } catch {
-      setAvailabilityError("Network error checking simulated ALOC availability.")
+      setAvailabilityError("Network error checking subject availability.")
     } finally {
       setAvailabilityLoading(false)
     }

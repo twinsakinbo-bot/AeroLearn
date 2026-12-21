@@ -76,7 +76,7 @@ export const BOARD_SPECS: Readonly<Record<MockExamBoard, MockBoardSpec>> = {
     durationMinutes: null,
     questionsPerSubject: null,
     objectiveOnly: true,
-    formatSummary: "No verified full NECO mock preset yet · Saved subjects remain untouched",
+    formatSummary: "NECO full mocks are not available yet. We're working to add them — your saved subjects stay safe.",
   },
 }
 
@@ -178,7 +178,7 @@ export function mapSavedSubjectToAlocSlug(savedName: string): SubjectMappingResu
     return {
       kind: "ambiguous",
       reason:
-        "ALOC lists Christian Religious Studies (crk) and Islamic Religious Studies (irk) separately. Choose one explicitly in Settings — AeroLearn won't guess or substitute.",
+        "This subject is not available as combined CRS / IRK yet. Pick Christian Religious Studies or Islamic Religious Studies in Settings, or wait while we add it.",
     }
   }
 

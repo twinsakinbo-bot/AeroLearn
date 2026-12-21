@@ -161,7 +161,7 @@ export function MockSubjectPicker({
 
   const allowanceText = weeklyAllowance.isPro
     ? "Unlimited (Pro)"
-    : `${weeklyAllowance.remaining} of ${weeklyAllowance.limit} left this week`
+    : `${weeklyAllowance.remaining} of ${weeklyAllowance.limit} mocks left this week`
 
   return (
     <section
@@ -178,9 +178,6 @@ export function MockSubjectPicker({
             >
               Mock subject availability
             </h2>
-            <Badge tone="brand" className="whitespace-nowrap">
-              Simulated ALOC check
-            </Badge>
           </div>
           <p className="max-w-prose text-body-sm text-muted">
             <ShieldCheck
@@ -195,10 +192,7 @@ export function MockSubjectPicker({
         <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:justify-end">
           <span className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-surface-sunken px-3 text-caption font-bold text-foreground nums-tabular">
             <Clock size={14} className="shrink-0 text-brand" aria-hidden="true" />
-            <span>
-              {allowanceText}
-              {weeklyAllowance.isSimulated && !weeklyAllowance.isPro ? " (staged rule)" : ""}
-            </span>
+            <span>{allowanceText}</span>
           </span>
           <button
             type="button"
@@ -247,7 +241,7 @@ export function MockSubjectPicker({
       {!eligibility && loading && (
         <div className="flex items-center gap-3 py-10 text-body-sm text-muted" role="status">
           <Loader2 size={18} className="animate-spin text-brand" aria-hidden="true" />
-          <span>Checking simulated ALOC availability for your saved subjects…</span>
+          <span>Checking which of your subjects are ready…</span>
         </div>
       )}
 
@@ -326,11 +320,9 @@ export function MockSubjectPicker({
               )}
             </div>
 
-            {match && (
+            {match && checkedTime && (
               <div className="flex shrink-0 flex-wrap items-center gap-2 text-caption text-subtle nums-tabular">
-                {match.presetId && <span>Preset: {match.presetId}</span>}
-                {checkedTime && <span>· Checked {checkedTime}</span>}
-                {match.fromCache && <Badge tone="neutral">Cached metadata</Badge>}
+                <span>Checked {checkedTime}</span>
               </div>
             )}
           </div>
@@ -372,7 +364,7 @@ export function MockSubjectPicker({
                     Availability check failed
                   </p>
                   <p className="mt-0.5 text-body-sm text-foreground">
-                    {match.catalogError ?? "Couldn't reach simulated ALOC catalog metadata."}
+                    {match.catalogError ?? "We couldn't check subject availability right now."}
                   </p>
                   <p className="mt-1 text-caption font-semibold text-muted">
                     Your saved subjects were not changed and no mock attempt was used.
@@ -409,7 +401,7 @@ export function MockSubjectPicker({
           {loading && !match ? (
             <div className="flex items-center gap-3 py-8 text-body-sm text-muted" role="status">
               <Loader2 size={18} className="animate-spin text-brand" aria-hidden="true" />
-              <span>Matching saved subjects to simulated ALOC availability…</span>
+              <span>Checking which of your subjects are ready…</span>
             </div>
           ) : match && match.items.length === 0 ? (
             <div className="rounded-lg bg-surface-sunken p-5 text-body-sm text-muted">
@@ -471,11 +463,6 @@ export function MockSubjectPicker({
                                   Compulsory · 60 Q
                                 </span>
                               )}
-                              {item.alocSlug && (
-                                <span className="text-[11px] font-medium text-subtle">
-                                  slug: {item.alocSlug}
-                                </span>
-                              )}
                             </div>
                           </div>
                         </div>
@@ -528,8 +515,8 @@ export function MockSubjectPicker({
                         <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 text-caption text-muted">
                           <span className="min-w-0">
                             {item.status === "unverified"
-                              ? "Retry check — kept in your saved subjects"
-                              : "Not available for this mock — kept in your saved subjects"}
+                              ? "Try again — kept in your saved subjects"
+                              : "Not available yet — kept in your saved subjects"}
                           </span>
                           <Link
                             href="/app/practice"
@@ -553,13 +540,13 @@ export function MockSubjectPicker({
                 <p className="text-body-sm font-extrabold text-foreground nums-tabular">
                   {sitting.ready
                     ? sitting.board === "JAMB"
-                      ? `Ready: Use of English (60) + 3 electives (40 each) = ${sitting.totalQuestions} questions · ${sitting.durationMinutes} mins`
+                      ? `Ready: Use of English (60) + 3 subjects (40 each) = ${sitting.totalQuestions} questions · ${sitting.durationMinutes} mins`
                       : `Ready: ${sitting.sections[0]?.savedName} · ${sitting.totalQuestions} objective questions · ${sitting.durationMinutes} mins`
-                    : "Not ready to verify a full sitting yet"}
+                    : "Not ready for a full mock yet"}
                 </p>
                 <p className="text-caption text-muted">
                   {sitting.ready
-                    ? `${match.counts.totalSaved} saved · unchanged · 0 mock attempts used · 0 provider credits spent.`
+                    ? `${match.counts.totalSaved} saved · unchanged · 0 mock attempts used.`
                     : `${sitting.blockingReason} ${match.counts.totalSaved} saved · unchanged · 0 mock attempts used.`}
                 </p>
               </div>
@@ -572,7 +559,7 @@ export function MockSubjectPicker({
                   className="btn-primary min-h-[44px] w-full sm:w-auto"
                 >
                   <ShieldCheck size={16} aria-hidden="true" />
-                  Verify mock sitting (simulated)
+                  Preview mock setup
                 </button>
               </div>
             </div>
@@ -588,14 +575,12 @@ export function MockSubjectPicker({
                 <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
                 <div className="min-w-0 space-y-2">
                   <p className="text-body-sm font-extrabold text-foreground">
-                    Dry-run check passed — live ALOC session launch is not enabled yet
+                    Mock setup ready (preview only)
                   </p>
                   <p className="text-body-sm text-muted nums-tabular">
-                    Preset <strong className="text-foreground">{confirmedSitting.presetId}</strong> ·{" "}
                     {confirmedSitting.totalQuestions} questions · {confirmedSitting.durationMinutes} mins ·{" "}
-                    <strong className="text-foreground">0 provider credits spent</strong> ·{" "}
-                    <strong className="text-foreground">0 mock attempts consumed</strong> ·{" "}
-                    Saved choices mutated: <strong className="text-foreground">No</strong>.
+                    <strong className="text-foreground">0 mock attempts used</strong> ·{" "}
+                    Saved subjects unchanged. Full timed mocks are not live yet in this preview.
                   </p>
                   <ul className="flex flex-wrap gap-2">
                     {confirmedSitting.sections.map((section) => (

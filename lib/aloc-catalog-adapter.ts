@@ -236,7 +236,7 @@ export function fetchSimulatedAlocCatalog(options: {
       source: "simulated",
       scenario,
       errorCode: "timeout",
-      message: "The simulated ALOC availability check timed out before responding.",
+      message: "The check took too long to respond. Please try again.",
       retryable: true,
       providerCreditsUsed: 0,
     }
@@ -248,7 +248,7 @@ export function fetchSimulatedAlocCatalog(options: {
       source: "simulated",
       scenario,
       errorCode: "upstream_5xx",
-      message: "ALOC catalog metadata is temporarily unavailable (simulated 503).",
+      message: "We couldn't check subject availability right now. Please try again in a moment.",
       retryable: true,
       providerCreditsUsed: 0,
     }
@@ -260,7 +260,7 @@ export function fetchSimulatedAlocCatalog(options: {
       source: "simulated",
       scenario,
       errorCode: "rate_limited",
-      message: "Availability checks are temporarily rate-limited (simulated 429). Wait a moment and retry.",
+      message: "Too many checks right now. Wait a moment and try again.",
       retryable: true,
       providerCreditsUsed: 0,
     }

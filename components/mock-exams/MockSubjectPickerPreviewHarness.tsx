@@ -29,11 +29,11 @@ interface PreviewApiResponse {
 }
 
 const SCENARIO_OPTIONS: readonly { value: AlocCatalogScenario; label: string }[] = [
-  { value: "default", label: "Mixed catalog (default)" },
-  { value: "all_verified", label: "All core verified" },
-  { value: "lookup_timeout", label: "Lookup failure — timeout" },
-  { value: "lookup_server_error", label: "Lookup failure — 503" },
-  { value: "lookup_rate_limited", label: "Lookup failure — rate limit" },
+  { value: "default", label: "Normal mix" },
+  { value: "all_verified", label: "All main subjects ready" },
+  { value: "lookup_timeout", label: "Check timed out" },
+  { value: "lookup_server_error", label: "Service not responding" },
+  { value: "lookup_rate_limited", label: "Too many checks" },
 ]
 
 function isFailureScenario(scenario: AlocCatalogScenario): boolean {
@@ -146,8 +146,7 @@ export function MockSubjectPickerPreviewHarness() {
             </Link>
             <Badge tone="accent" className="shrink-0 whitespace-nowrap">
               <FlaskConical size={12} aria-hidden="true" />
-              <span className="sm:hidden">Preview</span>
-              <span className="hidden sm:inline">Synthetic preview</span>
+              Preview
             </Badge>
           </div>
           <ThemeToggle className="h-11 w-11 shrink-0" />
@@ -156,10 +155,10 @@ export function MockSubjectPickerPreviewHarness() {
 
       <main id="main" className="container-page space-y-6 py-6 sm:py-8">
         <div>
-          <p className="eyebrow mb-2">Isolated preview · No live site impact</p>
+          <p className="eyebrow mb-2">Preview only · Live site unchanged</p>
           <h1 className="text-h1 text-foreground">Mock subject picker</h1>
           <p className="mt-2 max-w-prose text-body text-muted">
-            Preview how students’ saved JAMB, WAEC, and NECO subjects match simulated ALOC catalog availability. Zero live provider calls, zero credits spent, and zero account writes.
+            See which of a student's saved subjects are ready for mock exams. This preview uses sample students and never changes real accounts or mock attempts.
           </p>
         </div>
 
@@ -170,17 +169,14 @@ export function MockSubjectPickerPreviewHarness() {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
             <h2 id="preview-controls-heading" className="text-body-sm font-extrabold text-foreground">
-              Preview controls (synthetic data only)
+              Test different students
             </h2>
-            <span className="text-caption text-subtle">
-              Switches call POST /api/preview/mock-subject-picker
-            </span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="min-w-0">
               <label htmlFor="preview-persona" className="field-label">
-                Synthetic student persona
+                Sample student
               </label>
               <select
                 id="preview-persona"
@@ -199,7 +195,7 @@ export function MockSubjectPickerPreviewHarness() {
 
             <div className="min-w-0">
               <label htmlFor="preview-scenario" className="field-label">
-                Simulated ALOC condition
+                Availability check
               </label>
               <select
                 id="preview-scenario"
@@ -220,21 +216,19 @@ export function MockSubjectPickerPreviewHarness() {
                   onChange={(event) => setRetryRecovers(event.target.checked)}
                   className="h-4 w-4 rounded border-hairline accent-brand-600"
                 />
-                <span>Retry recovers to mixed catalog</span>
+                <span>Retry works on next try</span>
               </label>
             </div>
           </div>
 
-          {/* Live invariant verification bar */}
+          {/* Live status bar */}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-hairline pt-3 text-caption font-bold text-muted nums-tabular">
             <span className="inline-flex items-center gap-1.5 text-success">
               <ShieldCheck size={14} aria-hidden="true" />
-              Saved subjects mutated: {anyMutated ? "Yes" : "No"}
+              Saved subjects changed: {anyMutated ? "Yes" : "No"}
             </span>
-            <span>Mock attempts consumed: {totalAttemptsConsumed}</span>
-            <span>Live ALOC calls: 0</span>
-            <span>Provider credits used: 0</span>
-            <span>Availability checks run: {checksRun}</span>
+            <span>Mock attempts used: {totalAttemptsConsumed}</span>
+            <span>Checks run: {checksRun}</span>
           </div>
         </section>
 

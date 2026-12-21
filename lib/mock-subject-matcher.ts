@@ -252,15 +252,12 @@ export function matchSavedSubjectsForBoard(input: {
         requiredQuestions:
           mapping.kind === "mapped" ? requiredQuestionCountForSubject(board, mapping.slug) : null,
         yearsAvailable: [],
-        detail: "Couldn't verify availability right now. Retry when ready — your saved choice is unchanged.",
+        detail: "We couldn't check this subject right now. Try again in a moment — your saved choice is unchanged.",
       }
     }
 
     if (spec.presetId === null) {
       const bankMeta = mapping.kind === "mapped" ? entryMap.get(mapping.slug) : undefined
-      const detail = bankMeta
-        ? `Listed in simulated ALOC NECO bank (${bankMeta.questionCount} items), but no full timed NECO mock preset is verified yet.`
-        : "Not listed in simulated ALOC NECO catalog, and no full timed NECO mock preset is verified yet."
       return {
         savedName,
         alocSlug: mapping.kind === "mapped" ? mapping.slug : null,
@@ -273,7 +270,7 @@ export function matchSavedSubjectsForBoard(input: {
         questionCount: bankMeta?.questionCount ?? null,
         requiredQuestions: null,
         yearsAvailable: bankMeta?.yearsAvailable ?? [],
-        detail,
+        detail: "This subject is not available for NECO mocks yet. We're working to add it — your saved choice is still kept.",
       }
     }
 
@@ -307,7 +304,7 @@ export function matchSavedSubjectsForBoard(input: {
         questionCount: null,
         requiredQuestions: null,
         yearsAvailable: [],
-        detail: `No matching ${spec.board} ALOC subject mapping exists yet. Your saved choice is kept for study and practice.`,
+        detail: "This subject is not available yet. We're working to add it — your saved choice is still kept.",
       }
     }
 
@@ -326,7 +323,7 @@ export function matchSavedSubjectsForBoard(input: {
         questionCount: null,
         requiredQuestions,
         yearsAvailable: [],
-        detail: `Not listed in the simulated ALOC ${spec.board} catalog. AeroLearn won't substitute another subject.`,
+        detail: "This subject is not available yet. We're working to add it — your saved choice is still kept.",
       }
     }
 
@@ -343,14 +340,14 @@ export function matchSavedSubjectsForBoard(input: {
         questionCount: bankMeta.questionCount,
         requiredQuestions,
         yearsAvailable: bankMeta.yearsAvailable,
-        detail: `Only ${bankMeta.questionCount} of ${requiredQuestions} ${spec.board} objective questions listed — AeroLearn won't pad or substitute another subject.`,
+        detail: "This subject is not available for full mocks yet. We're working to add more questions — your saved choice is still kept.",
       }
     }
 
-    const yearsText =
-      bankMeta.yearsAvailable.length > 0
-        ? ` (${bankMeta.yearsAvailable[0]}–${bankMeta.yearsAvailable[bankMeta.yearsAvailable.length - 1]})`
-        : ""
+    const availableDetail =
+      spec.board === "JAMB"
+        ? `Ready for your JAMB mock (${requiredQuestions} questions).`
+        : `Ready for your WAEC objective mock (${requiredQuestions} questions).`
     return {
       savedName,
       alocSlug: mapping.slug,
@@ -363,7 +360,7 @@ export function matchSavedSubjectsForBoard(input: {
       questionCount: bankMeta.questionCount,
       requiredQuestions,
       yearsAvailable: bankMeta.yearsAvailable,
-      detail: `${bankMeta.questionCount} ${spec.board} objective questions listed${yearsText}. Ready for ${spec.presetId} (${requiredQuestions} Q).`,
+      detail: availableDetail,
     }
   })
 
@@ -433,7 +430,7 @@ export function evaluateSittingSelection(input: {
       durationMinutes: null,
       objectiveOnly: true,
       sections: [],
-      blockingReason: "Availability couldn't be checked yet. Retry the lookup before verifying a mock sitting.",
+      blockingReason: "We couldn't check availability yet. Please try again.",
       mockAttemptsConsumed: 0,
       providerCreditsUsed: 0,
     }
@@ -448,7 +445,7 @@ export function evaluateSittingSelection(input: {
       durationMinutes: null,
       objectiveOnly: true,
       sections: [],
-      blockingReason: "NECO full timed mock preset is not verified yet.",
+      blockingReason: "NECO full mocks are not available yet. We're working to add them.",
       mockAttemptsConsumed: 0,
       providerCreditsUsed: 0,
     }
@@ -477,7 +474,7 @@ export function evaluateSittingSelection(input: {
         objectiveOnly: true,
         sections: [],
         blockingReason:
-          "Use of English is compulsory for a full 180-question JAMB mock, and it isn't in your saved subjects. Add it in Settings — AeroLearn won't silently inject it.",
+          "Use of English is required for a JAMB mock. Add it in Settings — we won't add it without asking.",
         mockAttemptsConsumed: 0,
         providerCreditsUsed: 0,
       }
@@ -491,7 +488,7 @@ export function evaluateSittingSelection(input: {
         durationMinutes: null,
         objectiveOnly: true,
         sections: [],
-        blockingReason: "Use of English must be available and included for a full 180-question JAMB mock.",
+        blockingReason: "Use of English must be available and selected for a JAMB mock.",
         mockAttemptsConsumed: 0,
         providerCreditsUsed: 0,
       }
@@ -510,8 +507,8 @@ export function evaluateSittingSelection(input: {
         sections: [],
         blockingReason:
           remaining > 0
-            ? `Choose ${remaining} more available elective${remaining === 1 ? "" : "s"} alongside Use of English (3 required). AeroLearn won't substitute unavailable subjects.`
-            : "JAMB uses exactly 3 distinct electives plus Use of English.",
+            ? `Pick ${remaining} more available subject${remaining === 1 ? "" : "s"} with Use of English (3 needed). We won't swap your choices.`
+            : "Pick exactly 3 subjects plus Use of English for JAMB.",
         mockAttemptsConsumed: 0,
         providerCreditsUsed: 0,
       }
@@ -556,8 +553,8 @@ export function evaluateSittingSelection(input: {
       sections: [],
       blockingReason:
         selectedValid.length === 0
-          ? "Select 1 available WAEC subject to verify a 50-question objective sitting."
-          : "Choose 1 WAEC subject per 50-question objective sitting.",
+          ? "Pick 1 available WAEC subject to continue."
+          : "Pick 1 WAEC subject at a time.",
       mockAttemptsConsumed: 0,
       providerCreditsUsed: 0,
     }
@@ -602,8 +599,8 @@ export interface PreviewPersona {
 export const PREVIEW_PERSONAS: readonly PreviewPersona[] = Object.freeze([
   {
     id: "jamb-science-mixed",
-    label: "JAMB Science — Mixed",
-    summary: "6 saved subjects: 4 ready for jamb_utme_180, 2 unmapped (Further Maths, Computer Science).",
+    label: "JAMB — Science student",
+    summary: "4 subjects ready, 2 not available yet.",
     profile: {
       learningMode: "exam",
       classLevel: null,
@@ -621,8 +618,8 @@ export const PREVIEW_PERSONAS: readonly PreviewPersona[] = Object.freeze([
   },
   {
     id: "jamb-commercial-shortfall",
-    label: "JAMB Commercial — Shortfall",
-    summary: "Only 2 electives pass inventory (Accounting has 32/40, CRS / IRK is ambiguous) — blocks without substitution.",
+    label: "JAMB — Commercial student",
+    summary: "3 subjects ready — needs 1 more to sit a JAMB mock.",
     profile: {
       learningMode: "exam",
       classLevel: null,
@@ -639,8 +636,8 @@ export const PREVIEW_PERSONAS: readonly PreviewPersona[] = Object.freeze([
   },
   {
     id: "ss3-waec-neco",
-    label: "SS 3 Dual — WAEC & NECO",
-    summary: "WAEC Maths has 41/50 items (unavailable); NECO lists counts honestly with no verified preset yet.",
+    label: "SS 3 — WAEC & NECO student",
+    summary: "Takes both WAEC and NECO. Some subjects are not ready yet.",
     profile: {
       learningMode: "school",
       classLevel: "SS 3",
@@ -657,8 +654,8 @@ export const PREVIEW_PERSONAS: readonly PreviewPersona[] = Object.freeze([
   },
   {
     id: "waec-only-science",
-    label: "WAEC-Only — Science",
-    summary: "Sees only WAEC (no unrelated JAMB or NECO tabs). Mathematics flags 41/50 shortfall.",
+    label: "WAEC only — Science student",
+    summary: "Sees only WAEC. Maths is not available yet.",
     profile: {
       learningMode: "exam",
       classLevel: null,
@@ -675,8 +672,8 @@ export const PREVIEW_PERSONAS: readonly PreviewPersona[] = Object.freeze([
   },
   {
     id: "neco-only",
-    label: "NECO-Only — Guarded",
-    summary: "Shows bank metadata for Civic Education, Commerce & Government while blocking unverified full mocks.",
+    label: "NECO only student",
+    summary: "NECO mocks are not available yet.",
     profile: {
       learningMode: "exam",
       classLevel: null,
@@ -692,8 +689,8 @@ export const PREVIEW_PERSONAS: readonly PreviewPersona[] = Object.freeze([
   },
   {
     id: "jss3-guarded",
-    label: "JSS 3 — Guarded",
-    summary: "School learner in JSS 3 is never routed into senior WAEC, NECO, or JAMB mock exams.",
+    label: "JSS 3 student",
+    summary: "Junior class — senior mocks stay hidden.",
     profile: {
       learningMode: "school",
       classLevel: "JSS 3",
