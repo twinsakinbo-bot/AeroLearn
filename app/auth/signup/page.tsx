@@ -36,14 +36,19 @@ import {
   CLASS_LEVELS,
   DEPARTMENTS,
   EXAM_TYPES,
-  JSS_SUBJECTS,
-  SS_SUBJECTS_BY_DEPARTMENT,
-  SUBJECTS,
+  type ClassLevel,
   type Department,
   type ExamType,
   type LearningMode,
 } from "@/lib/constants"
-import { getSubjectLimit } from "@/lib/subscription"
+import {
+  SETUP_DRAFT_STORAGE_KEY,
+  buildLearnerProfilePatch,
+  getSavedSubjectLimit,
+  getSelectableSubjectsForPath,
+  validateLearnerSetup,
+} from "@/lib/learner-profile"
+import type { MockExamBoard } from "@/lib/mock-subject-catalog"
 import { PASSWORD_RULES, firstUnmetPasswordRule } from "@/lib/password-rules"
 import { cn } from "@/lib/utils"
 
@@ -51,13 +56,6 @@ type Step = "account" | "goal" | "class" | "department" | "exam" | "subjects"
 
 const JSS_LEVELS = CLASS_LEVELS.filter((level) => level.startsWith("JSS"))
 const SS_LEVELS = CLASS_LEVELS.filter((level) => level.startsWith("SS"))
-
-/**
- * A brand-new account is always on the free plan, and the same limit is
- * enforced in onboarding and in Settings — read it from one place so the
- * three screens can never disagree about how many subjects are allowed.
- */
-const MAX_SUBJECTS = getSubjectLimit(null)
 
 const STEP_LABELS: Record<Step, string> = {
   account: "Account",
@@ -75,11 +73,11 @@ const HEADINGS: Record<Step, { title: string; lede: string }> = {
   },
   goal: {
     title: "What are you here for?",
-    lede: "This decides which curriculum we load for you.",
+    lede: "This decides which subjects and practice we load for you.",
   },
   class: {
     title: "What class are you in?",
-    lede: "So the topics match the syllabus you are actually being taught.",
+    lede: "So the topics match what you are being taught this term.",
   },
   department: {
     title: "Your department",
@@ -87,11 +85,11 @@ const HEADINGS: Record<Step, { title: string; lede: string }> = {
   },
   exam: {
     title: "Which exam?",
-    lede: "We will build your practice around this paper.",
+    lede: "Pick the exam or exams you are preparing for.",
   },
   subjects: {
     title: "Pick your subjects",
-    lede: `Choose up to ${MAX_SUBJECTS} on the free plan. You can change them later in Settings.`,
+    lede: "Choose the subjects you actually study. You can change them later in Settings.",
   },
 }
 
@@ -111,10 +109,12 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false)
 
   const [learningMode, setLearningMode] = useState<LearningMode | "">("")
-  const [classLevel, setClassLevel] = useState("")
+  const [classLevel, setClassLevel] = useState<ClassLevel | "">("")
   const [department, setDepartment] = useState<Department | "">("")
   const [schoolName, setSchoolName] = useState("")
   const [examType, setExamType] = useState<ExamType | "">("")
+  const [examBoards, setExamBoards] = useState<MockExamBoard[]>([])
+  const [juniorExitPrep, setJuniorExitPrep] = useState(false)
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([])
 
   const [error, setError] = useState("")
@@ -124,21 +124,73 @@ export default function SignupPage() {
   const [resending, setResending] = useState(false)
   const [resendNotice, setResendNotice] = useState("")
 
+  // Restore non-sensitive setup choices after reload (passwords are never saved).
   useEffect(() => {
     setMounted(true)
+    try {
+      const savedRaw = sessionStorage.getItem(SETUP_DRAFT_STORAGE_KEY)
+      if (!savedRaw) return
+      const saved = JSON.parse(savedRaw) as Record<string, unknown>
+      if (saved.learningMode === "school" || saved.learningMode === "exam" || saved.learningMode === "self_learning") {
+        setLearningMode(saved.learningMode)
+      }
+      if (typeof saved.classLevel === "string" && (CLASS_LEVELS as readonly string[]).includes(saved.classLevel)) {
+        setClassLevel(saved.classLevel as ClassLevel)
+      }
+      if (typeof saved.department === "string" && (DEPARTMENTS as readonly string[]).includes(saved.department)) {
+        setDepartment(saved.department as Department)
+      }
+      if (typeof saved.schoolName === "string") setSchoolName(saved.schoolName)
+      if (typeof saved.examType === "string" && (EXAM_TYPES as readonly string[]).includes(saved.examType)) {
+        setExamType(saved.examType as ExamType)
+      }
+      if (Array.isArray(saved.examBoards)) {
+        setExamBoards(saved.examBoards.filter((b): b is MockExamBoard => b === "JAMB" || b === "WAEC" || b === "NECO"))
+      }
+      if (saved.juniorExitPrep === true) setJuniorExitPrep(true)
+      if (Array.isArray(saved.subjects)) {
+        setSelectedSubjects(saved.subjects.filter((s): s is string => typeof s === "string"))
+      }
+      if (typeof saved.studyEmailsEnabled === "boolean") setStudyEmailsEnabled(saved.studyEmailsEnabled)
+    } catch {
+      // Ignore malformed draft data.
+    }
   }, [])
 
-  const isJSS = classLevel.startsWith("JSS")
-  const isSS = classLevel.startsWith("SS")
+  useEffect(() => {
+    if (!mounted) return
+    try {
+      sessionStorage.setItem(
+        SETUP_DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          learningMode,
+          classLevel,
+          department,
+          schoolName,
+          examType,
+          examBoards,
+          juniorExitPrep,
+          subjects: selectedSubjects,
+          studyEmailsEnabled,
+        }),
+      )
+    } catch {
+      // Storage may be disabled; keep form working in memory.
+    }
+  }, [mounted, learningMode, classLevel, department, schoolName, examType, examBoards, juniorExitPrep, selectedSubjects, studyEmailsEnabled])
 
-  const availableSubjects =
-    learningMode === "exam" || learningMode === "self_learning"
-      ? SUBJECTS
-      : isJSS
-        ? JSS_SUBJECTS
-        : department
-          ? SS_SUBJECTS_BY_DEPARTMENT[department]
-          : []
+  const isJSS = classLevel.startsWith("JSS")
+  const isJSS3 = classLevel === "JSS 3"
+  const isSS = classLevel.startsWith("SS")
+  const isSS3 = classLevel === "SS 3"
+  const jambSelected = learningMode === "exam" && examType !== "Other" && examBoards.includes("JAMB")
+  const maxSubjects = getSavedSubjectLimit({
+    learningMode,
+    examBoards: learningMode === "exam" && examType !== "Other" ? examBoards : isSS3 ? examBoards : [],
+    isPro: false,
+  })
+
+  const availableSubjects = getSelectableSubjectsForPath({ learningMode, classLevel, department })
 
   // Which panels this student will see, so the rail can show a real total.
   const steps: Step[] =
@@ -153,17 +205,54 @@ export default function SignupPage() {
   const stepIndex = steps.indexOf(step) === -1 ? steps.length - 1 : steps.indexOf(step)
 
   const toggleSubject = (subject: string) => {
+    if (jambSelected && subject === "English Language") {
+      setError("English Language (Use of English) is required for JAMB.")
+      return
+    }
     if (selectedSubjects.includes(subject)) {
       setSelectedSubjects((prev) => prev.filter((s) => s !== subject))
       setError("")
       return
     }
-    if (selectedSubjects.length >= MAX_SUBJECTS) {
-      setError(`The free plan covers ${MAX_SUBJECTS} subjects. Upgrade to Pro later for the rest.`)
+    if (selectedSubjects.length >= maxSubjects) {
+      setError(
+        jambSelected && examBoards.length === 1
+          ? "JAMB takes English Language plus 3 other subjects. Remove one first to switch."
+          : `You can pick up to ${maxSubjects} subjects on this setup.`,
+      )
       return
     }
     setSelectedSubjects((prev) => [...prev, subject])
     setError("")
+  }
+
+  const pickPrimaryExam = (exam: ExamType) => {
+    setError("")
+    setExamType(exam)
+    if (exam === "Other") {
+      setExamBoards([])
+      return
+    }
+    setExamBoards([exam])
+    if (exam === "JAMB") {
+      setSelectedSubjects((prev) => (prev.includes("English Language") ? prev : ["English Language", ...prev]).slice(0, 4))
+    }
+  }
+
+  const toggleExtraBoard = (board: MockExamBoard) => {
+    setError("")
+    setExamBoards((prev) => {
+      const next = prev.includes(board) ? prev.filter((b) => b !== board) : [...prev, board]
+      if (next.length === 0) return prev
+      if (next.includes("JAMB")) {
+        setSelectedSubjects((current) => (current.includes("English Language") ? current : ["English Language", ...current]))
+      }
+      return next
+    })
+  }
+
+  const toggleSS3Board = (board: "WAEC" | "NECO") => {
+    setExamBoards((prev) => (prev.includes(board) ? prev.filter((b) => b !== board) : [...prev, board]))
   }
 
   const handleNextFromAccount = (e: React.FormEvent) => {
@@ -195,6 +284,10 @@ export default function SignupPage() {
       return
     }
     setError("")
+    if (learningMode !== "school") {
+      setJuniorExitPrep(false)
+    }
+    setExamBoards([])
     setSelectedSubjects([])
     setStep(learningMode === "school" ? "class" : learningMode === "exam" ? "exam" : "subjects")
   }
@@ -206,6 +299,8 @@ export default function SignupPage() {
     }
     setError("")
     setDepartment("")
+    if (classLevel !== "JSS 3") setJuniorExitPrep(false)
+    if (classLevel !== "SS 3") setExamBoards([])
     setSelectedSubjects([])
     setStep(isSS ? "department" : "subjects")
   }
@@ -221,12 +316,14 @@ export default function SignupPage() {
   }
 
   const handleNextFromExam = () => {
-    if (!examType) {
+    if (!examType || (examType !== "Other" && examBoards.length === 0)) {
       setError("Pick the exam you are sitting first.")
       return
     }
     setError("")
-    setSelectedSubjects([])
+    if (examBoards.includes("JAMB")) {
+      setSelectedSubjects((prev) => (prev.includes("English Language") ? prev : ["English Language", ...prev]))
+    }
     setStep("subjects")
   }
 
@@ -238,15 +335,32 @@ export default function SignupPage() {
   }
 
   const handleFinalSignup = async () => {
-    if (selectedSubjects.length === 0) {
-      setError("Pick at least one subject.")
+    const draft = {
+      learningMode,
+      classLevel,
+      department,
+      schoolName,
+      examType,
+      examBoards,
+      juniorExitPrep,
+      subjects: selectedSubjects,
+      studyEmailsEnabled,
+    }
+    const check = validateLearnerSetup(draft)
+    if (!check.ok) {
+      setError(check.message)
       return
     }
     setError("")
     setSigningUp(true)
     try {
-      const setup = { learningMode, schoolName, classLevel, department, examType, subjects: selectedSubjects, studyEmailsEnabled }
+      const setup = buildLearnerProfilePatch(draft)
       const result = await createUserWithEmailAndPassword(auth, email.trim(), password, fullName, setup)
+      try {
+        sessionStorage.removeItem(SETUP_DRAFT_STORAGE_KEY)
+      } catch {
+        // Ignore storage error.
+      }
       setEmailDelivered(result.confirmationSent)
       setConfirmationSent(true)
     } catch (err) {
@@ -534,9 +648,46 @@ export default function SignupPage() {
             </div>
           </div>
 
+          {isJSS3 && (
+            <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-hairline bg-surface-sunken p-3 text-body-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={juniorExitPrep}
+                onChange={(event) => setJuniorExitPrep(event.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-brand-600"
+              />
+              <span>
+                <strong className="font-semibold">Are you preparing for BECE / Junior WAEC?</strong>
+                <span className="mt-0.5 block text-caption text-muted">
+                  You will keep JSS 3 lessons and practice. Senior mocks stay hidden.
+                </span>
+              </span>
+            </label>
+          )}
+
+          {isSS3 && (
+            <div>
+              <p className="field-label">Exams you are sitting (optional)</p>
+              <p className="mb-2 text-caption text-muted">
+                Pick WAEC, NECO, both, or leave unchecked for class lessons only.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(["WAEC", "NECO"] as const).map((board) => (
+                  <ChoicePill
+                    key={board}
+                    active={examBoards.includes(board)}
+                    onClick={() => toggleSS3Board(board)}
+                  >
+                    {board}
+                  </ChoicePill>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex gap-3 pt-1">
             <BackButton onClick={() => setStep("goal")} />
-            <button type="button" onClick={handleNextFromClass} className="btn-primary btn-lg flex-1">
+            <button type="button" onClick={handleNextFromClass} className="btn-primary btn-lg min-h-[44px] flex-1">
               Continue
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -563,7 +714,7 @@ export default function SignupPage() {
             <button
               type="button"
               onClick={handleNextFromDepartment}
-              className="btn-primary btn-lg flex-1"
+              className="btn-primary btn-lg min-h-[44px] flex-1"
             >
               Continue
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -573,17 +724,35 @@ export default function SignupPage() {
       )}
 
       {step === "exam" && (
-        <div className="animate-fade-in">
+        <div className="animate-fade-in space-y-5">
           <div className="grid grid-cols-2 gap-2.5">
             {EXAM_TYPES.map((exam) => (
-              <ChoicePill key={exam} active={examType === exam} onClick={() => setExamType(exam)}>
+              <ChoicePill key={exam} active={examType === exam} onClick={() => pickPrimaryExam(exam)}>
                 {exam}
               </ChoicePill>
             ))}
           </div>
+
+          {examType && examType !== "Other" && (
+            <div>
+              <p className="field-label">Also sitting another exam? (optional)</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(examType === "JAMB" ? (["WAEC", "NECO"] as const) : examType === "WAEC" ? (["JAMB", "NECO"] as const) : (["JAMB", "WAEC"] as const)).map((board) => (
+                  <ChoicePill
+                    key={board}
+                    active={examBoards.includes(board)}
+                    onClick={() => toggleExtraBoard(board)}
+                  >
+                    Also {board}
+                  </ChoicePill>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="mt-7 flex gap-3">
             <BackButton onClick={() => setStep("goal")} />
-            <button type="button" onClick={handleNextFromExam} className="btn-primary btn-lg flex-1">
+            <button type="button" onClick={handleNextFromExam} className="btn-primary btn-lg min-h-[44px] flex-1">
               Continue
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -595,20 +764,27 @@ export default function SignupPage() {
         <div className="animate-fade-in">
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="text-overline uppercase text-subtle">
-              {selectedSubjects.length} of {MAX_SUBJECTS} chosen
+              {selectedSubjects.length} of {maxSubjects} chosen
             </p>
             {learningMode === "school" && isSS && department && (
               <span className="badge-neutral">{department}</span>
             )}
           </div>
 
-          <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
+          {jambSelected && (
+            <p className="mb-3 text-caption text-muted">
+              English Language is required for JAMB.{" "}
+              {examBoards.length === 1 ? "Pick 3 more subjects." : "Pick at least 3 more subjects."}
+            </p>
+          )}
+
+          <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
             {availableSubjects.map((subject) => (
               <SubjectToggle
                 key={subject}
                 selected={selectedSubjects.includes(subject)}
                 onClick={() => toggleSubject(subject)}
-                label={subject}
+                label={jambSelected && subject === "English Language" ? "English Language (required)" : subject}
               />
             ))}
           </div>
@@ -619,7 +795,7 @@ export default function SignupPage() {
               type="button"
               onClick={handleFinalSignup}
               disabled={signingUp}
-              className="btn-primary btn-lg flex-1"
+              className="btn-primary btn-lg min-h-[44px] flex-1"
             >
               {signingUp && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {signingUp ? "Creating your account…" : "Create account"}

@@ -9,6 +9,7 @@ import {
   AlocMetadataCache,
   fetchSimulatedAlocCatalog,
 } from "../lib/aloc-catalog-adapter"
+import { normalizeLearnerProfile } from "../lib/learner-profile"
 import { BOARD_SPECS, MOCK_EXAM_BOARDS, mapSavedSubjectToAlocSlug } from "../lib/mock-subject-catalog"
 import {
   PREVIEW_PERSONAS,
@@ -426,6 +427,7 @@ test("POST /api/mock-exams/availability enforces auth, sends no-store, and perfo
         }
       }
       if (specifier === "@/lib/aloc-catalog-adapter") return catalogAdapter
+      if (specifier === "@/lib/learner-profile") return { normalizeLearnerProfile }
       if (specifier === "@/lib/mock-subject-matcher") return matcher
       throw new Error(`Unexpected import: ${specifier}`)
     },

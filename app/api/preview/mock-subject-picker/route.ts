@@ -5,6 +5,7 @@ import {
   fetchSimulatedAlocCatalog,
   isAlocCatalogScenario,
 } from "@/lib/aloc-catalog-adapter"
+import { normalizeLearnerProfile } from "@/lib/learner-profile"
 import {
   getPreviewPersona,
   isMockExamBoard,
@@ -12,6 +13,7 @@ import {
   matchSavedSubjectsForBoard,
   resolveMockEligibility,
   savedSubjectsForBoard,
+  type SavedLearnerProfile,
 } from "@/lib/mock-subject-matcher"
 
 const NO_STORE_HEADERS = {
@@ -23,10 +25,10 @@ const NO_STORE_HEADERS = {
 const previewCatalogCache = new AlocMetadataCache()
 
 /**
- * Isolated synthetic preview endpoint for testing the mock subject picker.
+ * Isolated synthetic preview endpoint for testing the mock subject picker and onboarding rules.
  *
  * - Disabled (404) on production deployments (`VERCEL_ENV === "production"`).
- * - Never imports database/Supabase modules or calls live ALOC endpoints.
+ * - Never imports database/Supabase modules or calls live provider endpoints.
  */
 export async function POST(request: NextRequest) {
   if (!isMockPickerPreviewEnabled()) {
@@ -41,18 +43,46 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const persona = getPreviewPersona(body.personaId)
-  if (!persona) {
-    return NextResponse.json(
-      { error: "Unknown synthetic preview persona." },
-      { status: 400, headers: NO_STORE_HEADERS },
-    )
+  let profile: SavedLearnerProfile
+  let personaSummary: { id: string; label: string; summary: string }
+
+  if (body.customProfile && typeof body.customProfile === "object" && !Array.isArray(body.customProfile)) {
+    const normalized = normalizeLearnerProfile(body.customProfile as Record<string, unknown>)
+    profile = {
+      learningMode: normalized.learningMode,
+      classLevel: normalized.classLevel,
+      examType: normalized.examType,
+      examBoards: normalized.examBoards,
+      hasExplicitExamBoards: normalized.hasExplicitExamBoards,
+      juniorExitPrep: normalized.juniorExitPrep,
+      subjects: normalized.subjects.slice(0, 20),
+      subjectsByBoard: normalized.subjectsByBoard,
+    }
+    personaSummary = {
+      id: "custom-preview",
+      label: "Custom preview profile",
+      summary: "Synthetic profile entered in preview controls.",
+    }
+  } else {
+    const persona = getPreviewPersona(body.personaId)
+    if (!persona) {
+      return NextResponse.json(
+        { error: "Unknown sample student." },
+        { status: 400, headers: NO_STORE_HEADERS },
+      )
+    }
+    profile = persona.profile
+    personaSummary = {
+      id: persona.id,
+      label: persona.label,
+      summary: persona.summary,
+    }
   }
 
   const scenario = body.scenario === undefined ? "default" : body.scenario
   if (!isAlocCatalogScenario(scenario)) {
     return NextResponse.json(
-      { error: "Unknown simulated ALOC catalog scenario." },
+      { error: "Unknown availability check scenario." },
       { status: 400, headers: NO_STORE_HEADERS },
     )
   }
@@ -65,21 +95,17 @@ export async function POST(request: NextRequest) {
   }
 
   const bypassCache = body.bypassCache === true
-  const eligibility = resolveMockEligibility(persona.profile)
+  const eligibility = resolveMockEligibility(profile)
 
   if (!eligibility.eligible) {
     return NextResponse.json(
       {
-        persona: {
-          id: persona.id,
-          label: persona.label,
-          summary: persona.summary,
-        },
+        persona: personaSummary,
         scenario,
         eligibility,
         activeBoard: null,
         match: null,
-        savedSubjects: persona.profile.subjects,
+        savedSubjects: profile.subjects,
         mockAttemptsConsumed: 0,
         providerCreditsUsed: 0,
         savedChoicesMutated: false,
@@ -93,7 +119,7 @@ export async function POST(request: NextRequest) {
       ? body.board
       : eligibility.eligibleBoards[0]
 
-  const savedSubjects = savedSubjectsForBoard(persona.profile, activeBoard)
+  const savedSubjects = savedSubjectsForBoard(profile, activeBoard)
   const catalog = fetchSimulatedAlocCatalog({
     scenario,
     cache: previewCatalogCache,
@@ -107,11 +133,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json(
     {
-      persona: {
-        id: persona.id,
-        label: persona.label,
-        summary: persona.summary,
-      },
+      persona: personaSummary,
       scenario,
       eligibility,
       activeBoard,

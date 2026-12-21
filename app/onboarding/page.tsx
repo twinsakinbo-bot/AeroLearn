@@ -21,23 +21,23 @@ import {
   CLASS_LEVELS,
   DEPARTMENTS,
   EXAM_TYPES,
-  JSS_SUBJECTS,
-  SS_SUBJECTS_BY_DEPARTMENT,
-  SUBJECTS,
   type ClassLevel,
   type Department,
   type ExamType,
   type LearningMode,
 } from "@/lib/constants"
-import { getSubjectLimit } from "@/lib/subscription"
+import {
+  SETUP_DRAFT_STORAGE_KEY,
+  buildLearnerProfilePatch,
+  getSavedSubjectLimit,
+  getSelectableSubjectsForPath,
+  normalizeLearnerProfile,
+  validateLearnerSetup,
+} from "@/lib/learner-profile"
+import type { MockExamBoard } from "@/lib/mock-subject-catalog"
+import { isProUser } from "@/lib/subscription"
 import { getSupabase } from "@/lib/supabase/client"
 import { needsLearningSetup } from "@/lib/onboarding"
-
-/**
- * Finishing setup for an account that never went through the sign-up wizard —
- * a Google sign-in, or an account made before the wizard existed. Same steps
- * and same components, minus the parts Firebase already knows.
- */
 
 type Step = "goal" | "class" | "department" | "exam" | "subjects" | "review"
 
@@ -58,32 +58,27 @@ function headingFor(step: Step, limitSentence: string) {
     case "goal":
       return {
         title: "What are you here for?",
-        lede: "This decides which curriculum we load for you.",
+        lede: "This decides which subjects and practice we load for you.",
       }
     case "class":
       return {
         title: "What class are you in?",
-        lede: "So the topics match the syllabus you are actually being taught.",
+        lede: "So the topics match what you are being taught this term.",
       }
     case "department":
       return { title: "Your department", lede: "Pick the stream your school placed you in." }
     case "exam":
-      return { title: "Which exam?", lede: "We will build your practice around this paper." }
+      return { title: "Which exam?", lede: "Pick the exam or exams you are preparing for." }
     case "subjects":
       return { title: "Pick your subjects", lede: limitSentence }
     case "review":
       return {
         title: "Ready when you are",
-        lede: "Have a look over this — all of it can be changed later in Settings.",
+        lede: "Check your choices — you can change them anytime in Settings.",
       }
   }
 }
 
-/**
- * Google accounts start here; confirmed email accounts also return here with
- * their wizard choices prefilled from signup metadata. Send the welcome email
- * after either route finishes setup. Best-effort: it must never block setup.
- */
 async function sendWelcomeEmail(user: User, name: string) {
   try {
     const idToken = await user.getIdToken()
@@ -106,7 +101,6 @@ function Spinner() {
   )
 }
 
-/** One line of the review list. */
 function SummaryRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-3">
@@ -132,11 +126,11 @@ export default function OnboardingPage() {
   const [department, setDepartment] = useState<Department | "">("")
   const [schoolName, setSchoolName] = useState("")
   const [examType, setExamType] = useState<ExamType | "">("")
+  const [examBoards, setExamBoards] = useState<MockExamBoard[]>([])
+  const [juniorExitPrep, setJuniorExitPrep] = useState(false)
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([])
   const [studyEmailsEnabled, setStudyEmailsEnabled] = useState(true)
 
-  // Signed-out students belong on the sign-in page, and students who have
-  // already answered these questions belong in the app.
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -154,22 +148,41 @@ export default function OnboardingPage() {
           }
         }
         const { data: authData } = await getSupabase().auth.getUser()
-        const setup = authData.user?.user_metadata?.aerolearn_setup as Record<string, unknown> | undefined
-        if (setup && ["school", "exam", "self_learning"].includes(String(setup.learningMode)) &&
-            Array.isArray(setup.subjects) && setup.subjects.length > 0) {
-          const mode = setup.learningMode as LearningMode
-          const level = CLASS_LEVELS.find((item) => item === setup.classLevel) || ""
-          const exam = EXAM_TYPES.find((item) => item === setup.examType) || ""
-          if ((mode !== "school" || level) && (mode !== "exam" || exam)) {
-            setLearningMode(mode)
-            setClassLevel(level as ClassLevel | "")
-            setDepartment((DEPARTMENTS.find((item) => item === setup.department) || "") as Department | "")
-            setSchoolName(typeof setup.schoolName === "string" ? setup.schoolName : "")
-            setExamType(exam as ExamType | "")
-            setSelectedSubjects(setup.subjects.filter((item): item is string => typeof item === "string" && SUBJECTS.includes(item as (typeof SUBJECTS)[number])).slice(0, getSubjectLimit(null)))
-            setStudyEmailsEnabled(setup.studyEmailsEnabled !== false)
-            setStep("review")
+        const rawSetup = authData.user?.user_metadata?.aerolearn_setup as Record<string, unknown> | undefined
+        if (rawSetup) {
+          const normalized = normalizeLearnerProfile(rawSetup)
+          if (normalized.learningMode && normalized.subjects.length > 0) {
+            if ((normalized.learningMode !== "school" || normalized.classLevel) && (normalized.learningMode !== "exam" || normalized.examType || normalized.examBoards.length > 0)) {
+              setLearningMode(normalized.learningMode)
+              setClassLevel(normalized.classLevel ?? "")
+              setDepartment(normalized.department ?? "")
+              setSchoolName(normalized.schoolName)
+              setExamType(normalized.examType ?? "")
+              setExamBoards([...normalized.examBoards])
+              setJuniorExitPrep(normalized.juniorExitPrep)
+              setSelectedSubjects([...normalized.subjects])
+              setStudyEmailsEnabled(rawSetup.studyEmailsEnabled !== false)
+              setStep("review")
+              return
+            }
           }
+        }
+        // Fallback: restore non-sensitive choices from this browser session across reload.
+        try {
+          const draftRaw = sessionStorage.getItem(SETUP_DRAFT_STORAGE_KEY)
+          if (draftRaw) {
+            const parsed = normalizeLearnerProfile(JSON.parse(draftRaw) as Record<string, unknown>)
+            if (parsed.learningMode) setLearningMode(parsed.learningMode)
+            if (parsed.classLevel) setClassLevel(parsed.classLevel)
+            if (parsed.department) setDepartment(parsed.department)
+            if (parsed.schoolName) setSchoolName(parsed.schoolName)
+            if (parsed.examType) setExamType(parsed.examType)
+            if (parsed.examBoards.length > 0) setExamBoards([...parsed.examBoards])
+            setJuniorExitPrep(parsed.juniorExitPrep)
+            if (parsed.subjects.length > 0) setSelectedSubjects([...parsed.subjects])
+          }
+        } catch {
+          // Ignore invalid draft.
         }
       } catch (err) {
         console.error("Failed to check onboarding status:", err)
@@ -180,28 +193,49 @@ export default function OnboardingPage() {
     return () => unsubscribe()
   }, [router])
 
+  useEffect(() => {
+    if (loading) return
+    try {
+      sessionStorage.setItem(
+        SETUP_DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          learningMode,
+          classLevel,
+          department,
+          schoolName,
+          examType,
+          examBoards,
+          juniorExitPrep,
+          subjects: selectedSubjects,
+          studyEmailsEnabled,
+        }),
+      )
+    } catch {
+      // Ignore storage error.
+    }
+  }, [loading, learningMode, classLevel, department, schoolName, examType, examBoards, juniorExitPrep, selectedSubjects, studyEmailsEnabled])
+
   const isJSS = classLevel.startsWith("JSS")
+  const isJSS3 = classLevel === "JSS 3"
   const isSS = classLevel.startsWith("SS")
+  const isSS3 = classLevel === "SS 3"
+  const pro = isProUser(userProfile)
+  const jambSelected = learningMode === "exam" && examType !== "Other" && examBoards.includes("JAMB")
 
-  // Pro accounts can reach this screen too — a subscriber who signed in with
-  // Google has never been asked any of this.
-  const limit = getSubjectLimit(userProfile)
+  const limit = getSavedSubjectLimit({
+    learningMode,
+    examBoards: learningMode === "exam" && examType !== "Other" ? examBoards : isSS3 ? examBoards : [],
+    isPro: pro,
+  })
   const capped = Number.isFinite(limit)
-  const limitSentence = capped
-    ? `Choose up to ${limit} on your current plan. You can change them later in Settings.`
-    : "Choose as many as you like. You can change them later in Settings."
+  const limitSentence = jambSelected
+    ? "English Language is required for JAMB. Pick your other subjects below."
+    : capped
+      ? `Choose up to ${limit} subjects. You can change them later in Settings.`
+      : "Choose as many as you like. You can change them later in Settings."
 
-  const availableSubjects =
-    learningMode === "exam" || learningMode === "self_learning"
-      ? SUBJECTS
-      : isJSS
-        ? JSS_SUBJECTS
-        : department
-          ? SS_SUBJECTS_BY_DEPARTMENT[department]
-          : []
+  const availableSubjects = getSelectableSubjectsForPath({ learningMode, classLevel, department })
 
-  // Which panels this student will actually see, so the rail can show a real
-  // total instead of a fixed five.
   const steps: Step[] =
     learningMode === "school"
       ? isSS
@@ -213,10 +247,12 @@ export default function OnboardingPage() {
 
   const stepIndex = steps.indexOf(step) === -1 ? steps.length - 1 : steps.indexOf(step)
 
-  /* Each of these three answers decides which subject list applies, so a
-     change to any of them drops subjects picked from the previous one. */
   const pickGoal = (mode: LearningMode) => {
-    if (mode !== learningMode) setSelectedSubjects([])
+    if (mode !== learningMode) {
+      setSelectedSubjects([])
+      setExamBoards([])
+      setJuniorExitPrep(false)
+    }
     setLearningMode(mode)
     setError("")
   }
@@ -226,6 +262,8 @@ export default function OnboardingPage() {
       setDepartment("")
       setSelectedSubjects([])
     }
+    if (level !== "JSS 3") setJuniorExitPrep(false)
+    if (level !== "SS 3") setExamBoards([])
     setClassLevel(level)
     setError("")
   }
@@ -236,14 +274,53 @@ export default function OnboardingPage() {
     setError("")
   }
 
+  const pickPrimaryExam = (exam: ExamType) => {
+    setError("")
+    setExamType(exam)
+    if (exam === "Other") {
+      setExamBoards([])
+      return
+    }
+    setExamBoards([exam])
+    if (exam === "JAMB") {
+      setSelectedSubjects((prev) =>
+        (prev.includes("English Language") ? prev : ["English Language", ...prev]).slice(0, pro ? Infinity : 4),
+      )
+    }
+  }
+
+  const toggleExtraBoard = (board: MockExamBoard) => {
+    setError("")
+    setExamBoards((prev) => {
+      const next = prev.includes(board) ? prev.filter((b) => b !== board) : [...prev, board]
+      if (next.length === 0) return prev
+      if (next.includes("JAMB")) {
+        setSelectedSubjects((current) => (current.includes("English Language") ? current : ["English Language", ...current]))
+      }
+      return next
+    })
+  }
+
+  const toggleSS3Board = (board: "WAEC" | "NECO") => {
+    setExamBoards((prev) => (prev.includes(board) ? prev.filter((b) => b !== board) : [...prev, board]))
+  }
+
   const toggleSubject = (subject: string) => {
+    if (jambSelected && subject === "English Language") {
+      setError("English Language (Use of English) is required for JAMB.")
+      return
+    }
     if (selectedSubjects.includes(subject)) {
       setSelectedSubjects((prev) => prev.filter((s) => s !== subject))
       setError("")
       return
     }
     if (selectedSubjects.length >= limit) {
-      setError(`Your plan covers ${limit} subjects. Upgrade to Pro for the rest.`)
+      setError(
+        jambSelected && examBoards.length === 1
+          ? "JAMB takes English Language plus 3 other subjects. Remove one first to switch."
+          : `You can pick up to ${limit} subjects on this setup.`,
+      )
       return
     }
     setSelectedSubjects((prev) => [...prev, subject])
@@ -275,16 +352,33 @@ export default function OnboardingPage() {
   }
 
   const handleNextFromExam = () => {
-    if (!examType) {
+    if (!examType || (examType !== "Other" && examBoards.length === 0)) {
       setError("Choose the exam you are sitting.")
       return
+    }
+    if (examBoards.includes("JAMB")) {
+      setSelectedSubjects((prev) => (prev.includes("English Language") ? prev : ["English Language", ...prev]))
     }
     setStep("subjects")
   }
 
   const handleNextFromSubjects = () => {
-    if (selectedSubjects.length === 0) {
-      setError("Pick at least one subject to start with.")
+    const check = validateLearnerSetup(
+      {
+        learningMode,
+        classLevel,
+        department,
+        schoolName,
+        examType,
+        examBoards,
+        juniorExitPrep,
+        subjects: selectedSubjects,
+        studyEmailsEnabled,
+      },
+      { isPro: pro },
+    )
+    if (!check.ok) {
+      setError(check.message)
       return
     }
     setError("")
@@ -302,7 +396,22 @@ export default function OnboardingPage() {
   }
 
   const handleComplete = async () => {
-    if (selectedSubjects.length === 0) return
+    const draft = {
+      learningMode,
+      classLevel,
+      department,
+      schoolName,
+      examType,
+      examBoards,
+      juniorExitPrep,
+      subjects: selectedSubjects,
+      studyEmailsEnabled,
+    }
+    const check = validateLearnerSetup(draft, { isPro: pro })
+    if (!check.ok) {
+      setError(check.message)
+      return
+    }
     const user = auth.currentUser
     if (!user) {
       setError("Your session has expired. Sign in again to finish setting up.")
@@ -312,17 +421,15 @@ export default function OnboardingPage() {
     setSaving(true)
     try {
       await updateDoc(doc(db, "users", user.uid), {
-        learningMode,
-        classLevel: learningMode === "school" ? classLevel : null,
-        department: learningMode === "school" && isSS ? department : null,
-        examType: learningMode === "exam" ? examType : null,
-        schoolName:
-          learningMode === "school" && schoolName.trim() !== "" ? schoolName.trim() : null,
-        subjects: selectedSubjects,
+        ...buildLearnerProfilePatch(draft),
         onboardingCompleted: true,
-        studyEmailsEnabled,
         updatedAt: new Date(),
       })
+      try {
+        sessionStorage.removeItem(SETUP_DRAFT_STORAGE_KEY)
+      } catch {
+        // Ignore storage error.
+      }
       await sendWelcomeEmail(user, user.displayName || "Student")
       router.replace("/app")
     } catch (err) {
@@ -335,6 +442,14 @@ export default function OnboardingPage() {
   if (loading) return <Spinner />
 
   const heading = headingFor(step, limitSentence)
+  const extraBoardOptions: readonly MockExamBoard[] =
+    examType === "JAMB"
+      ? ["WAEC", "NECO"]
+      : examType === "WAEC"
+        ? ["JAMB", "NECO"]
+        : examType === "NECO"
+          ? ["JAMB", "WAEC"]
+          : []
 
   return (
     <AuthShell
@@ -369,7 +484,7 @@ export default function OnboardingPage() {
           <button
             type="button"
             onClick={handleNextFromGoal}
-            className="btn-primary btn-lg btn-block mt-7"
+            className="btn-primary btn-lg btn-block mt-7 min-h-[44px]"
           >
             Continue
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -424,9 +539,46 @@ export default function OnboardingPage() {
             </div>
           </div>
 
+          {isJSS3 && (
+            <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-hairline bg-surface-sunken p-3 text-body-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={juniorExitPrep}
+                onChange={(event) => setJuniorExitPrep(event.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-brand-600"
+              />
+              <span>
+                <strong className="font-semibold">Are you preparing for BECE / Junior WAEC?</strong>
+                <span className="mt-0.5 block text-caption text-muted">
+                  You will keep JSS 3 lessons and practice. Senior mocks stay hidden.
+                </span>
+              </span>
+            </label>
+          )}
+
+          {isSS3 && (
+            <div>
+              <p className="field-label">Exams you are sitting (optional)</p>
+              <p className="mb-2 text-caption text-muted">
+                Pick WAEC, NECO, both, or leave unchecked for class lessons only.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(["WAEC", "NECO"] as const).map((board) => (
+                  <ChoicePill
+                    key={board}
+                    active={examBoards.includes(board)}
+                    onClick={() => toggleSS3Board(board)}
+                  >
+                    {board}
+                  </ChoicePill>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex gap-3 pt-1">
             <BackButton onClick={() => setStep("goal")} />
-            <button type="button" onClick={handleNextFromClass} className="btn-primary btn-lg flex-1">
+            <button type="button" onClick={handleNextFromClass} className="btn-primary btn-lg min-h-[44px] flex-1">
               Continue
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -453,7 +605,7 @@ export default function OnboardingPage() {
             <button
               type="button"
               onClick={handleNextFromDepartment}
-              className="btn-primary btn-lg flex-1"
+              className="btn-primary btn-lg min-h-[44px] flex-1"
             >
               Continue
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -463,24 +615,39 @@ export default function OnboardingPage() {
       )}
 
       {step === "exam" && (
-        <div className="animate-fade-in">
+        <div className="animate-fade-in space-y-5">
           <div className="grid grid-cols-2 gap-2.5">
             {EXAM_TYPES.map((exam) => (
               <ChoicePill
                 key={exam}
                 active={examType === exam}
-                onClick={() => {
-                  setExamType(exam)
-                  setError("")
-                }}
+                onClick={() => pickPrimaryExam(exam)}
               >
                 {exam}
               </ChoicePill>
             ))}
           </div>
+
+          {examType && examType !== "Other" && extraBoardOptions.length > 0 && (
+            <div>
+              <p className="field-label">Also sitting another exam? (optional)</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {extraBoardOptions.map((board) => (
+                  <ChoicePill
+                    key={board}
+                    active={examBoards.includes(board)}
+                    onClick={() => toggleExtraBoard(board)}
+                  >
+                    Also {board}
+                  </ChoicePill>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="mt-7 flex gap-3">
             <BackButton onClick={() => setStep("goal")} />
-            <button type="button" onClick={handleNextFromExam} className="btn-primary btn-lg flex-1">
+            <button type="button" onClick={handleNextFromExam} className="btn-primary btn-lg min-h-[44px] flex-1">
               Continue
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -501,13 +668,13 @@ export default function OnboardingPage() {
             )}
           </div>
 
-          <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
+          <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
             {availableSubjects.map((subject) => (
               <SubjectToggle
                 key={subject}
                 selected={selectedSubjects.includes(subject)}
                 onClick={() => toggleSubject(subject)}
-                label={subject}
+                label={jambSelected && subject === "English Language" ? "English Language (required)" : subject}
               />
             ))}
           </div>
@@ -517,7 +684,7 @@ export default function OnboardingPage() {
             <button
               type="button"
               onClick={handleNextFromSubjects}
-              className="btn-primary btn-lg flex-1"
+              className="btn-primary btn-lg min-h-[44px] flex-1"
             >
               Continue
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -535,14 +702,19 @@ export default function OnboardingPage() {
             {learningMode === "school" && classLevel && (
               <SummaryRow label="Class">{classLevel}</SummaryRow>
             )}
+            {learningMode === "school" && isJSS3 && (
+              <SummaryRow label="BECE prep">{juniorExitPrep ? "Yes" : "No"}</SummaryRow>
+            )}
             {learningMode === "school" && isSS && department && (
               <SummaryRow label="Department">{department}</SummaryRow>
             )}
             {learningMode === "school" && schoolName.trim() !== "" && (
               <SummaryRow label="School">{schoolName.trim()}</SummaryRow>
             )}
-            {learningMode === "exam" && examType && (
-              <SummaryRow label="Exam">{examType}</SummaryRow>
+            {(learningMode === "exam" || isSS3) && (
+              <SummaryRow label="Exams">
+                {examBoards.length > 0 ? examBoards.join(" & ") : examType === "Other" ? "Other" : "Class lessons only"}
+              </SummaryRow>
             )}
             <SummaryRow label="Subjects">
               {selectedSubjects.map((subject) => (
@@ -553,7 +725,7 @@ export default function OnboardingPage() {
             </SummaryRow>
           </dl>
 
-          <label className="mt-4 flex items-start gap-3 rounded-lg border border-hairline p-3 text-body-sm text-muted">
+          <label className="mt-4 flex min-h-[44px] items-start gap-3 rounded-lg border border-hairline p-3 text-body-sm text-muted">
             <input type="checkbox" checked={studyEmailsEnabled} onChange={(event) => setStudyEmailsEnabled(event.target.checked)} className="mt-1" />
             <span>Send me study reminders and learning tips by email. I can turn these off in Settings. Account and plan expiry emails still arrive.</span>
           </label>
@@ -564,7 +736,7 @@ export default function OnboardingPage() {
               type="button"
               onClick={handleComplete}
               disabled={saving}
-              className="btn-primary btn-lg flex-1"
+              className="btn-primary btn-lg min-h-[44px] flex-1"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {saving ? "Saving your setup…" : "Enter AeroLearn"}

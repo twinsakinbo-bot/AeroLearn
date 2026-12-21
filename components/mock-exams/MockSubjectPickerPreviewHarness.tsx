@@ -149,7 +149,15 @@ export function MockSubjectPickerPreviewHarness() {
               Preview
             </Badge>
           </div>
-          <ThemeToggle className="h-11 w-11 shrink-0" />
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/preview/onboarding-and-mocks"
+              className="btn-secondary hidden min-h-[44px] sm:inline-flex"
+            >
+              Test setup & rules
+            </Link>
+            <ThemeToggle className="h-11 w-11 shrink-0" />
+          </div>
         </div>
       </header>
 

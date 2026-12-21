@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireUser } from "@/lib/api-auth"
 import { getAdminDb } from "@/lib/db-admin"
 import { fetchSimulatedAlocCatalog } from "@/lib/aloc-catalog-adapter"
+import { normalizeLearnerProfile } from "@/lib/learner-profile"
 import {
   isMockExamBoard,
   matchSavedSubjectsForBoard,
@@ -17,44 +18,16 @@ const NO_STORE_HEADERS = {
 }
 
 function toSavedProfile(data: Record<string, unknown> | undefined): SavedLearnerProfile {
-  const rawMode = data?.learningMode
-  const learningMode =
-    rawMode === "school" || rawMode === "exam" || rawMode === "self_learning" ? rawMode : null
-
-  const rawExam = data?.examType
-  const examType =
-    rawExam === "JAMB" || rawExam === "WAEC" || rawExam === "NECO" || rawExam === "Other"
-      ? rawExam
-      : null
-
-  const rawBoards = Array.isArray(data?.examBoards) ? data.examBoards : []
-  const examBoards = rawBoards.filter((item): item is MockExamBoard => isMockExamBoard(item))
-
-  const subjects = Array.isArray(data?.subjects)
-    ? data.subjects.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-    : []
-
-  const subjectsByBoard: Partial<Record<MockExamBoard, string[]>> = {}
-  if (data?.subjectsByBoard && typeof data.subjectsByBoard === "object" && !Array.isArray(data.subjectsByBoard)) {
-    const rawMap = data.subjectsByBoard as Record<string, unknown>
-    for (const key of Object.keys(rawMap)) {
-      if (!isMockExamBoard(key)) continue
-      const list = rawMap[key]
-      if (Array.isArray(list)) {
-        subjectsByBoard[key] = list.filter(
-          (item): item is string => typeof item === "string" && item.trim().length > 0,
-        )
-      }
-    }
-  }
-
+  const normalized = normalizeLearnerProfile(data)
   return {
-    learningMode,
-    classLevel: typeof data?.classLevel === "string" ? data.classLevel : null,
-    examType,
-    examBoards,
-    subjects,
-    subjectsByBoard: Object.keys(subjectsByBoard).length > 0 ? subjectsByBoard : undefined,
+    learningMode: normalized.learningMode,
+    classLevel: normalized.classLevel,
+    examType: normalized.examType,
+    examBoards: normalized.examBoards,
+    hasExplicitExamBoards: normalized.hasExplicitExamBoards,
+    juniorExitPrep: normalized.juniorExitPrep,
+    subjects: normalized.subjects,
+    subjectsByBoard: normalized.subjectsByBoard,
   }
 }
 

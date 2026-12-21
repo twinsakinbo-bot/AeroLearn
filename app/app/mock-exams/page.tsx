@@ -14,6 +14,7 @@ import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { CalculatorPanel } from "@/components/calculator/calculator-panel"
 import { SUBJECTS } from "@/lib/constants"
+import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
 import type { MockExamBoard } from "@/lib/mock-subject-catalog"
 import type { BoardAvailabilityMatch, MockEligibility } from "@/lib/mock-subject-matcher"
 import {
@@ -642,12 +643,20 @@ export default function MockExamsPage() {
     )
   }
 
+  const normalizedProfile = userProfile ? normalizeLearnerProfile(userProfile) : null
+  const journeyFlags = normalizedProfile ? getLearnerJourneyFlags(normalizedProfile) : null
+  const showLegacyMockSetup = !journeyFlags || journeyFlags.canAccessMockExamsRoute
+
   return (
     <div className="animate-fade-in">
       <PageHeader
         eyebrow="Mock exams"
         title="Full timed simulations"
-        subtitle="Practice under real exam conditions with WAEC, NECO, and JAMB questions."
+        subtitle={
+          showLegacyMockSetup
+            ? "Check which of your saved subjects are ready for timed exam practice."
+            : "Mock exam access depends on your class and selected exam track."
+        }
       />
 
       {banner && (
@@ -664,7 +673,7 @@ export default function MockExamsPage() {
         </p>
       )}
 
-      {bankEmpty && (
+      {showLegacyMockSetup && bankEmpty && (
         <LibraryPendingNotice
           className="mb-6"
           title="No papers to sit yet"
@@ -672,7 +681,7 @@ export default function MockExamsPage() {
         />
       )}
 
-      {!subscription?.isPro && (
+      {showLegacyMockSetup && !subscription?.isPro && (
         <div className="card p-4 mb-6 border-accent/30 bg-accent/[0.04]">
           <div className="flex items-start gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/[0.12] text-accent">
@@ -692,7 +701,7 @@ export default function MockExamsPage() {
         </div>
       )}
 
-      <div className="mb-8">
+      <div className={showLegacyMockSetup ? "mb-8" : ""}>
         <MockSubjectPicker
           eligibility={availability?.eligibility ?? null}
           activeBoard={availability?.activeBoard ?? null}
@@ -714,6 +723,7 @@ export default function MockExamsPage() {
         />
       </div>
 
+      {showLegacyMockSetup && (
       <div className="card p-5 sm:p-6">
         <p className="mb-4 text-caption font-bold uppercase tracking-wide text-subtle">
           Legacy practice-bank mock setup (unchanged)
@@ -791,6 +801,7 @@ export default function MockExamsPage() {
           {fetching ? "Preparing…" : "Start exam"}
         </button>
       </div>
+      )}
     </div>
   )
 }

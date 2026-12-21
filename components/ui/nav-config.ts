@@ -61,6 +61,15 @@ export const navGroups: NavGroup[] = [
   },
 ]
 
+/** Filters navigation items according to the learner's eligible journey. */
+export function getNavGroupsForLearner(options: { showMockExamsNav: boolean }): NavGroup[] {
+  if (options.showMockExamsNav) return navGroups
+  return navGroups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => item.href !== "/app/mock-exams"),
+  }))
+}
+
 /** Flat list, for the mobile drawer and any consumer that doesn't need grouping. */
 export const navItems: NavItem[] = navGroups.flatMap((g) => g.items)
 
