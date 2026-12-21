@@ -27,6 +27,15 @@ import { cn } from "@/lib/utils"
  * on their own and each locked one shows how far off it is.
  */
 
+type RecentMockItem = {
+  id: string
+  attemptId: string | null
+  exam: string
+  score: number
+  totalQuestions: number
+  percentage: number
+}
+
 type Stats = {
   xp: number
   coins: number
@@ -38,6 +47,7 @@ type Stats = {
   subjects: number
   quizzes: number
   perfect: number
+  recentMocks: RecentMockItem[]
 }
 
 const EMPTY: Stats = {
@@ -51,6 +61,7 @@ const EMPTY: Stats = {
   subjects: 0,
   quizzes: 0,
   perfect: 0,
+  recentMocks: [],
 }
 
 /** Each badge requirement, mapped to the counter that satisfies it. */
@@ -90,10 +101,32 @@ async function loadStats(uid: string): Promise<Stats> {
   const data = profileSnap.data()
 
   let perfect = 0
+  const recentMocks: Array<RecentMockItem & { sortMs: number }> = []
   quizSnap.forEach((result) => {
-    const { score = 0, totalQuestions = 0 } = result.data()
+    const row = result.data()
+    const { score = 0, totalQuestions = 0 } = row
     if (totalQuestions > 0 && score >= totalQuestions) perfect += 1
+    if (row.source === "mock_exam" && totalQuestions > 0) {
+      const createdAt = row.createdAt as { toDate?: () => Date } | string | undefined
+      const sortMs =
+        createdAt && typeof createdAt === "object" && typeof createdAt.toDate === "function"
+          ? createdAt.toDate().getTime()
+          : typeof createdAt === "string"
+            ? Date.parse(createdAt) || 0
+            : 0
+      recentMocks.push({
+        id: result.id,
+        attemptId: typeof row.attemptId === "string" ? row.attemptId : null,
+        exam: typeof row.exam === "string" ? row.exam : "Mock",
+        score: Number(score) || 0,
+        totalQuestions: Number(totalQuestions) || 0,
+        percentage: Math.round(((Number(score) || 0) / Math.max(1, Number(totalQuestions) || 1)) * 100),
+        sortMs,
+      })
+    }
   })
+
+  recentMocks.sort((a, b) => b.sortMs - a.sortMs)
 
   const streak = dormantStreak(data, lagosDayKey())
   const attempted = Math.max(0, Number(data.totalQuestionsAnswered) || 0)
@@ -110,6 +143,7 @@ async function loadStats(uid: string): Promise<Stats> {
     subjects: Array.isArray(data.subjectsStudied) ? new Set(data.subjectsStudied).size : 0,
     quizzes: quizSnap.size,
     perfect,
+    recentMocks: recentMocks.slice(0, 5).map(({ sortMs: _ignored, ...item }) => item),
   }
 }
 
@@ -226,6 +260,42 @@ export default function ProgressPage() {
           </span>
         </Link>
       </div>
+
+      {stats.recentMocks.length > 0 && (
+        <section className="card mb-6 p-5" aria-labelledby="recent-mocks-heading">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="recent-mocks-heading" className="text-h4 font-semibold text-foreground">
+              Recent timed mocks
+            </h2>
+            <Link href="/app/mock-exams" className="link-inline text-caption">
+              Open mock exams
+            </Link>
+          </div>
+          <ul className="space-y-2">
+            {stats.recentMocks.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface-sunken px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-body-sm font-semibold text-foreground">{item.exam} timed mock</p>
+                  <p className="text-caption text-muted tabular-nums">
+                    {item.score} of {item.totalQuestions} correct ({item.percentage}%)
+                  </p>
+                </div>
+                {item.attemptId && (
+                  <Link
+                    href={`/app/mock-exams?attemptId=${encodeURIComponent(item.attemptId)}`}
+                    className="btn-secondary min-h-[44px] text-caption"
+                  >
+                    Review answers
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">

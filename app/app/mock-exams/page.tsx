@@ -8,6 +8,7 @@ import { Award, BookOpen, Calculator, Check, ChevronLeft, ChevronRight, Loader2,
 import Link from "next/link"
 
 import { MockSubjectPicker } from "@/components/mock-exams/MockSubjectPicker"
+import { StagedMockRunner } from "@/components/mock-exams/StagedMockRunner"
 import { LibraryPendingNotice } from "@/components/ui/availability"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
@@ -15,8 +16,20 @@ import { PageHeader } from "@/components/ui/page-header"
 import { CalculatorPanel } from "@/components/calculator/calculator-panel"
 import { SUBJECTS } from "@/lib/constants"
 import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
+import type { MockQuotaStatus } from "@/lib/mock-quota"
+import type {
+  ClientSittingView,
+  LearnerAttemptSummary,
+  SittingMode,
+  SittingReviewResult,
+} from "@/lib/mock-sitting-engine"
+import type { OptionKey } from "@/lib/mock-sitting-fixtures"
 import type { MockExamBoard } from "@/lib/mock-subject-catalog"
-import type { BoardAvailabilityMatch, MockEligibility } from "@/lib/mock-subject-matcher"
+import type {
+  BoardAvailabilityMatch,
+  MockEligibility,
+  SittingEvaluation,
+} from "@/lib/mock-subject-matcher"
 import {
   correctLetterOf,
   scoreAnswers,
@@ -145,6 +158,15 @@ export default function MockExamsPage() {
   } | null>(null)
   const [availabilityLoading, setAvailabilityLoading] = useState(false)
   const [availabilityError, setAvailabilityError] = useState<string | null>(null)
+
+  const [stagedAvailable, setStagedAvailable] = useState(false)
+  const [stagedMode, setStagedMode] = useState<SittingMode>("quick_demo")
+  const [stagedQuota, setStagedQuota] = useState<MockQuotaStatus | null>(null)
+  const [stagedActiveAttempt, setStagedActiveAttempt] = useState<ClientSittingView | null>(null)
+  const [stagedReview, setStagedReview] = useState<SittingReviewResult | null>(null)
+  const [stagedHistory, setStagedHistory] = useState<readonly LearnerAttemptSummary[]>([])
+  const [stagedBusy, setStagedBusy] = useState(false)
+
   const submitRef = useRef<(timeExpired?: boolean) => void>(() => {})
   const submittedRef = useRef(false)
   const resultIdRef = useRef("")
@@ -191,6 +213,171 @@ export default function MockExamsPage() {
     }
   }, [])
 
+  const loadStagedOverview = useCallback(async (attemptId?: string | null) => {
+    const currentUser = auth.currentUser
+    if (!currentUser) return
+    try {
+      const token = await currentUser.getIdToken()
+      const qs = attemptId ? `?attemptId=${encodeURIComponent(attemptId)}` : ""
+      const response = await fetch(`/api/mock-exams/sittings${qs}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      })
+      if (response.status === 404) {
+        setStagedAvailable(false)
+        return
+      }
+      const json = (await response.json().catch(() => null)) as
+        | {
+            ok?: boolean
+            quota?: MockQuotaStatus
+            activeAttempt?: ClientSittingView | null
+            requestedReview?: SittingReviewResult | null
+            history?: readonly LearnerAttemptSummary[]
+            error?: string
+          }
+        | null
+      if (!response.ok || !json?.ok) {
+        if (json?.error) setBanner({ tone: "error", text: json.error })
+        return
+      }
+      setStagedAvailable(true)
+      if (json.quota) setStagedQuota(json.quota)
+      setStagedActiveAttempt(json.activeAttempt ?? null)
+      if (json.requestedReview) setStagedReview(json.requestedReview)
+      setStagedHistory(Array.isArray(json.history) ? json.history : [])
+    } catch {
+      // Leave legacy view intact if staged endpoint is unreachable.
+    }
+  }, [])
+
+  const startStagedSitting = useCallback(
+    async (evaluation: SittingEvaluation) => {
+      if (!evaluation.ready) return
+      const currentUser = auth.currentUser
+      if (!currentUser) return
+      setStagedBusy(true)
+      setBanner(null)
+      try {
+        const token = await currentUser.getIdToken()
+        const idempotencyKey = `app-${evaluation.board}-${stagedMode}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+        const response = await fetch("/api/mock-exams/sittings", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          cache: "no-store",
+          body: JSON.stringify({
+            action: "start",
+            board: evaluation.board,
+            mode: stagedMode,
+            selectedSavedNames: evaluation.sections.map((s) => s.savedName),
+            idempotencyKey,
+          }),
+        })
+        const json = (await response.json().catch(() => null)) as
+          | {
+              ok?: boolean
+              attempt?: ClientSittingView
+              quota?: MockQuotaStatus
+              error?: string
+            }
+          | null
+        if (json?.quota) setStagedQuota(json.quota)
+        if (!response.ok || !json?.ok || !json.attempt) {
+          setBanner({ tone: "error", text: json?.error || "Could not start the timed mock right now." })
+          return
+        }
+        setStagedReview(null)
+        setStagedActiveAttempt(json.attempt)
+      } catch {
+        setBanner({ tone: "error", text: "Network error starting your timed mock. No attempt was used." })
+      } finally {
+        setStagedBusy(false)
+      }
+    },
+    [stagedMode],
+  )
+
+  const saveStagedAnswer = useCallback(
+    async (attemptId: string, questionId: string, option: OptionKey) => {
+      const currentUser = auth.currentUser
+      if (!currentUser) throw new Error("Not signed in")
+      const token = await currentUser.getIdToken()
+      const response = await fetch("/api/mock-exams/sittings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+        body: JSON.stringify({
+          action: "save",
+          attemptId,
+          answers: { [questionId]: option },
+        }),
+      })
+      const json = (await response.json().catch(() => null)) as
+        | { ok?: boolean; expired?: boolean; review?: SittingReviewResult }
+        | null
+      if (!response.ok || !json?.ok) throw new Error("Save failed")
+      if (json.expired && json.review) {
+        setStagedActiveAttempt(null)
+        setStagedReview(json.review)
+        void loadStagedOverview()
+      }
+    },
+    [loadStagedOverview],
+  )
+
+  const submitStagedSitting = useCallback(
+    async (attemptId: string, finalAnswers: Record<string, OptionKey>) => {
+      const currentUser = auth.currentUser
+      if (!currentUser) return
+      setStagedBusy(true)
+      setBanner(null)
+      try {
+        const token = await currentUser.getIdToken()
+        const response = await fetch("/api/mock-exams/sittings", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          cache: "no-store",
+          body: JSON.stringify({
+            action: "submit",
+            attemptId,
+            finalAnswers,
+          }),
+        })
+        const json = (await response.json().catch(() => null)) as
+          | {
+              ok?: boolean
+              review?: SittingReviewResult
+              quota?: MockQuotaStatus
+              history?: readonly LearnerAttemptSummary[]
+              error?: string
+            }
+          | null
+        if (!response.ok || !json?.ok || !json.review) {
+          setBanner({ tone: "error", text: json?.error || "Could not submit your mock. Your saved answers are safe." })
+          return
+        }
+        setStagedActiveAttempt(null)
+        setStagedReview(json.review)
+        if (json.quota) setStagedQuota(json.quota)
+        if (Array.isArray(json.history)) setStagedHistory(json.history)
+      } catch {
+        setBanner({ tone: "error", text: "Network error submitting your mock. Your saved answers are safe." })
+      } finally {
+        setStagedBusy(false)
+      }
+    },
+    [],
+  )
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -207,7 +394,11 @@ export default function MockExamsPage() {
         /* One row is all we need to know whether a mock is possible at all. */
         const probe = await getDocs(query(collection(db, "practiceQuestions"), limit(1)))
         setBankEmpty(probe.empty)
-        void checkAvailability()
+        const requestedAttemptId =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("attemptId")
+            : null
+        await Promise.all([checkAvailability(), loadStagedOverview(requestedAttemptId)])
       } catch (error) {
         console.error("Failed to load your data:", error)
         setBanner({ tone: "error", text: "We could not load your account. Reload the page." })
@@ -216,7 +407,7 @@ export default function MockExamsPage() {
       }
     })
     return () => unsubscribe()
-  }, [router, checkAvailability])
+  }, [router, checkAvailability, loadStagedOverview])
 
   /* Timer always calls the latest submit function. */
   useEffect(() => {
@@ -643,9 +834,53 @@ export default function MockExamsPage() {
     )
   }
 
+  if (stagedActiveAttempt || stagedReview) {
+    return (
+      <div className="animate-fade-in">
+        <PageHeader
+          eyebrow="Mock exams"
+          title={stagedReview ? "Mock exam results" : "Timed mock sitting"}
+          subtitle={
+            stagedReview
+              ? "Your score, subject breakdown, and worked explanations are saved to your account."
+              : "Your answers and timer stay saved even if you reload this page."
+          }
+        />
+        {banner && (
+          <p
+            role={banner.tone === "error" ? "alert" : "status"}
+            className={cn(
+              "mb-6 flex items-start gap-2.5 rounded-lg border px-4 py-3 text-body-sm",
+              banner.tone === "error"
+                ? "border-danger/30 bg-danger/[0.06] text-danger"
+                : "border-success/30 bg-success/[0.06] text-success",
+            )}
+          >
+            {banner.text}
+          </p>
+        )}
+        <StagedMockRunner
+          activeSitting={stagedActiveAttempt}
+          review={stagedReview}
+          busy={stagedBusy}
+          onSaveAnswer={saveStagedAnswer}
+          onSubmit={submitStagedSitting}
+          onCloseReview={() => {
+            setStagedReview(null)
+            if (typeof window !== "undefined" && window.location.search.includes("attemptId=")) {
+              window.history.replaceState({}, "", "/app/mock-exams")
+            }
+            void loadStagedOverview()
+          }}
+        />
+      </div>
+    )
+  }
+
   const normalizedProfile = userProfile ? normalizeLearnerProfile(userProfile) : null
   const journeyFlags = normalizedProfile ? getLearnerJourneyFlags(normalizedProfile) : null
   const showLegacyMockSetup = !journeyFlags || journeyFlags.canAccessMockExamsRoute
+  const submittedStagedHistory = stagedHistory.filter((item) => item.status === "submitted")
 
   return (
     <div className="animate-fade-in">
@@ -673,7 +908,7 @@ export default function MockExamsPage() {
         </p>
       )}
 
-      {showLegacyMockSetup && bankEmpty && (
+      {showLegacyMockSetup && !stagedAvailable && bankEmpty && (
         <LibraryPendingNotice
           className="mb-6"
           title="No papers to sit yet"
@@ -690,13 +925,53 @@ export default function MockExamsPage() {
             <div className="min-w-0 flex-1">
               <h2 className="text-body font-semibold text-foreground">Free tier limit</h2>
               <p className="mt-1 text-body-sm text-muted">
-                Free accounts include up to 2 mocks per week.{" "}
+                Free accounts include up to 2 mocks per week
+                {stagedQuota ? ` (${stagedQuota.resetsLabel})` : ""}.{" "}
                 <Link href="/app/upgrade" className="font-semibold text-accent hover:underline">
                   Upgrade to Pro
                 </Link>{" "}
                 for unlimited daily mocks and advanced analytics.
               </p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showLegacyMockSetup && stagedAvailable && (
+        <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p className="text-body-sm font-bold text-foreground">Sample timed mock length</p>
+            <p className="text-caption text-muted">
+              Saves your active sitting, answers, and score to your account across reloads and sign-ins.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={stagedMode === "quick_demo"}
+              onClick={() => setStagedMode("quick_demo")}
+              className={cn(
+                "min-h-[44px] rounded-lg border-2 px-3.5 text-caption font-bold transition-colors",
+                stagedMode === "quick_demo"
+                  ? "border-brand bg-brand/[0.08] text-brand"
+                  : "border-hairline bg-surface text-foreground hover:bg-surface-hover",
+              )}
+            >
+              Quick demo (8 Q · 5 mins)
+            </button>
+            <button
+              type="button"
+              aria-pressed={stagedMode === "full"}
+              onClick={() => setStagedMode("full")}
+              className={cn(
+                "min-h-[44px] rounded-lg border-2 px-3.5 text-caption font-bold transition-colors",
+                stagedMode === "full"
+                  ? "border-brand bg-brand/[0.08] text-brand"
+                  : "border-hairline bg-surface text-foreground hover:bg-surface-hover",
+              )}
+            >
+              Full length
+            </button>
           </div>
         </div>
       )}
@@ -715,15 +990,55 @@ export default function MockExamsPage() {
           requestError={availabilityError}
           onRetry={() => void checkAvailability(availability?.activeBoard ?? undefined)}
           weeklyAllowance={{
-            remaining: 2,
-            limit: 2,
-            isPro: Boolean(subscription?.isPro),
-            isSimulated: true,
+            remaining: stagedQuota ? stagedQuota.remaining : 2,
+            limit: stagedQuota ? stagedQuota.limit : 2,
+            isPro: stagedQuota ? stagedQuota.isPro : Boolean(subscription?.isPro),
+            isSimulated: !stagedQuota,
           }}
+          primaryActionLabel={stagedAvailable ? "Start sample timed mock" : undefined}
+          primaryActionBusy={stagedBusy}
+          onPrimaryAction={stagedAvailable ? (evalResult) => void startStagedSitting(evalResult) : undefined}
         />
       </div>
 
-      {showLegacyMockSetup && (
+      {showLegacyMockSetup && stagedAvailable && submittedStagedHistory.length > 0 && (
+        <section className="card mb-8 p-5 sm:p-6" aria-labelledby="saved-mock-results-heading">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="saved-mock-results-heading" className="text-h4 font-bold text-foreground">
+              Saved timed mock results
+            </h2>
+            <Link href="/app/progress" className="link-inline text-caption">
+              View Progress page
+            </Link>
+          </div>
+          <ul className="space-y-2.5">
+            {submittedStagedHistory.map((item) => (
+              <li
+                key={item.attemptId}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface-sunken px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-body-sm font-semibold text-foreground">
+                    {item.board} ({item.mode === "quick_demo" ? "Quick demo" : "Full length"})
+                  </p>
+                  <p className="text-caption text-muted nums-tabular">
+                    {item.correctCount ?? 0} of {item.totalQuestions} correct ({item.percentage ?? 0}%)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadStagedOverview(item.attemptId)}
+                  className="btn-secondary min-h-[44px] text-caption"
+                >
+                  Review answers
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {showLegacyMockSetup && !stagedAvailable && (
       <div className="card p-5 sm:p-6">
         <p className="mb-4 text-caption font-bold uppercase tracking-wide text-subtle">
           Legacy practice-bank mock setup (unchanged)

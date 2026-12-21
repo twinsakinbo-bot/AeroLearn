@@ -52,5 +52,23 @@ begin
     select 1 from pg_policies where schemaname = 'public' and tablename = 'challenge_results'
       and cmd in ('INSERT', 'UPDATE', 'ALL')
   ) then raise exception 'Client challenge result writes are still enabled'; end if;
+
+  if has_table_privilege('anon', 'public.mock_sittings', 'select')
+    or has_table_privilege('authenticated', 'public.mock_sittings', 'select')
+    or has_table_privilege('authenticated', 'public.mock_sittings', 'insert')
+    or has_table_privilege('authenticated', 'public.mock_sittings', 'update') then
+    raise exception 'Clients can read or write server-only mock_sittings directly';
+  end if;
+
+  if has_function_privilege('authenticated',
+      'public.start_mock_sitting_atomic(text,text,text,text,text,text,text,boolean,integer,timestamptz,timestamptz,jsonb,jsonb)', 'execute')
+    or has_function_privilege('authenticated',
+      'public.save_mock_sitting_answers_atomic(text,text,jsonb,timestamptz)', 'execute')
+    or has_function_privilege('authenticated',
+      'public.finalize_mock_sitting_atomic(text,text,jsonb,integer,integer,integer,integer,text[],text,boolean,timestamptz)', 'execute')
+    or not has_function_privilege('service_role',
+      'public.finalize_mock_sitting_atomic(text,text,jsonb,integer,integer,integer,integer,text[],text,boolean,timestamptz)', 'execute') then
+    raise exception 'Mock sitting atomic RPC grants are incorrect';
+  end if;
 end $$;
 rollback;
