@@ -303,6 +303,12 @@ export function OnboardingMocksPreviewHarness() {
             >
               Subject picker
             </Link>
+            <Link
+              href="/preview/timed-mock"
+              className="btn-secondary hidden min-h-[44px] md:inline-flex"
+            >
+              Timed mock
+            </Link>
             <ThemeToggle className="h-11 w-11 shrink-0" />
           </div>
         </div>

@@ -254,7 +254,7 @@ export default function MockExamsPage() {
         if (diffDays < 7) {
           setBanner({
             tone: "error",
-            text: `Free users are limited to one mock per week. You have ${7 - diffDays} day${7 - diffDays === 1 ? "" : "s"} left.`,
+            text: `Free users get up to 2 mocks per week. You have ${7 - diffDays} day${7 - diffDays === 1 ? "" : "s"} left before reset.`,
           })
           return
         }
@@ -690,7 +690,7 @@ export default function MockExamsPage() {
             <div className="min-w-0 flex-1">
               <h2 className="text-body font-semibold text-foreground">Free tier limit</h2>
               <p className="mt-1 text-body-sm text-muted">
-                You are limited to one mock per week.{" "}
+                Free accounts include up to 2 mocks per week.{" "}
                 <Link href="/app/upgrade" className="font-semibold text-accent hover:underline">
                   Upgrade to Pro
                 </Link>{" "}
