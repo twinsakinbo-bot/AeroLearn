@@ -21,12 +21,12 @@ const PRODUCT: NavLink[] = [
   {
     href: "/product/learning",
     label: "Guided learning",
-    description: "The full JSS1–SS3 curriculum, one lesson at a time.",
+    description: "Structured JSS1–SS3 lessons, one topic at a time.",
   },
   {
     href: "/product/practice",
     label: "Practice & mock exams",
-    description: "WAEC, NECO and JAMB past questions under real timing.",
+    description: "WAEC, NECO and JAMB practice under timed CBT conditions.",
   },
   {
     href: "/product/analytics",
@@ -105,7 +105,7 @@ export function SiteHeader() {
           : "border-b border-transparent",
       )}
     >
-      <div className="container-page flex h-16 items-center justify-between gap-4">
+      <div className="container-page flex h-16 items-center justify-between gap-2 sm:gap-4">
         <Link href="/" className="shrink-0 rounded-lg" aria-label="AeroLearn home">
           <Logo />
         </Link>
@@ -166,10 +166,10 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           {signedIn ? (
-            <Link href="/app" className="btn-primary btn-sm">
+            <Link href="/app" className="btn-primary btn-sm hidden sm:inline-flex">
               Go to dashboard
             </Link>
           ) : (
@@ -177,7 +177,7 @@ export function SiteHeader() {
               <Link href="/auth/login" className="btn-ghost btn-sm hidden sm:inline-flex">
                 Log in
               </Link>
-              <Link href="/auth/signup" className="btn-primary btn-sm">
+              <Link href="/auth/signup" className="btn-primary btn-sm hidden sm:inline-flex">
                 Get started free
               </Link>
             </>
@@ -187,7 +187,7 @@ export function SiteHeader() {
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
             aria-expanded={mobileOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-hairline bg-surface text-muted transition-colors hover:text-foreground lg:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-hairline bg-surface text-muted transition-colors hover:text-foreground lg:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -209,7 +209,7 @@ export function SiteHeader() {
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>

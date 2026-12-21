@@ -72,15 +72,15 @@ export default function LearningProductPage() {
               The syllabus, in the order it makes sense
             </h1>
             <p className="mt-5 max-w-lg text-body-lg text-muted">
-              Textbooks are written to be complete. Lessons should be written to be understood. Every
-              topic from JSS1 to SS3 is broken into short lessons with the working shown in full.
+              Textbooks are written to be complete. Lessons should be written to be understood. Core
+              topics from JSS1 to SS3 are broken into short lessons with the working shown in full.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="/auth/signup" className="btn-primary btn-lg">
+              <Link href="/auth/signup" className="btn-primary btn-lg min-h-[44px]">
                 Start learning free
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link href="/pricing" className="btn-secondary btn-lg">
+              <Link href="/pricing" className="btn-secondary btn-lg min-h-[44px]">
                 See pricing
               </Link>
             </div>
@@ -122,8 +122,8 @@ export default function LearningProductPage() {
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-body-sm font-semibold text-white">Written by teachers</p>
-                <p className="text-caption text-ink-400">Reviewed before it ships.</p>
+                <p className="text-body-sm font-semibold text-white">Syllabus aligned</p>
+                <p className="text-caption text-ink-400">Worked examples &amp; quick checks.</p>
               </div>
             </div>
           </div>
