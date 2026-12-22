@@ -349,4 +349,50 @@ describe("durable mock sitting cross-sign-in lifecycle", () => {
       "StagedMockRunner.tsx must not render provider or technical jargon",
     )
   })
+
+  it("applies per-subject year selections and uses clean production labels without staging text", async () => {
+    const { repo, users } = createMemoryDurableRepo()
+    users.set("learner-y", {
+      learningMode: "exam",
+      examType: "JAMB",
+      examBoards: ["JAMB"],
+      subjects: ["English Language", "Mathematics", "Physics", "Chemistry"],
+      onboardingCompleted: true,
+      subscription: "free",
+    })
+
+    const started = await startDurableMockSitting({
+      repo,
+      uid: "learner-y",
+      board: "JAMB",
+      selectedSavedNames: ["English Language", "Mathematics", "Physics", "Chemistry"],
+      subjectYears: {
+        english: "mixed",
+        mathematics: 2023,
+        physics: 2022,
+        chemistry: 2024,
+      },
+      mode: "full",
+      idempotencyKey: "year-selection-test-1",
+      nowMs: NOW_MS,
+    })
+
+    assert.equal(started.ok, true)
+    if (!started.ok) return
+
+    assert.equal(started.attempt.contentLabel, "JAMB Timed Mock")
+    assert.equal(/staging|sample/i.test(started.attempt.contentLabel), false)
+
+    const bySubject = Object.fromEntries(
+      started.attempt.sections.map((s) => [s.subject, s.selectedYear]),
+    )
+    assert.equal(bySubject.english, "mixed")
+    assert.equal(bySubject.mathematics, 2023)
+    assert.equal(bySubject.physics, 2022)
+    assert.equal(bySubject.chemistry, 2024)
+
+    const mathQuestions = started.attempt.questions.filter((q) => q.subject === "mathematics")
+    assert.equal(mathQuestions.length, 40)
+    assert.equal(mathQuestions.every((q) => q.year === 2023), true)
+  })
 })

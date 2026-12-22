@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
   BookOpen,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -16,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react"
 
+import { ExamCalculator } from "@/components/mock-exams/ExamCalculator"
 import { Badge } from "@/components/ui/badge"
 import type {
   ClientSittingView,
@@ -60,6 +62,7 @@ export function StagedMockRunner({
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle")
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [calcOpen, setCalcOpen] = useState(false)
   const autoSubmittedRef = useRef<string | null>(null)
   const answersRef = useRef<Record<string, OptionKey>>({})
 
@@ -73,6 +76,7 @@ export function StagedMockRunner({
     setSaveState("idle")
     setDrawerOpen(false)
     setConfirmOpen(false)
+    setCalcOpen(false)
     autoSubmittedRef.current = null
   }, [activeSitting])
 
@@ -268,7 +272,19 @@ export function StagedMockRunner({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={calcOpen}
+            onClick={() => setCalcOpen((open) => !open)}
+            className={cn(
+              "btn-secondary min-h-[44px] px-3",
+              calcOpen && "border-brand bg-brand/[0.08] text-brand",
+            )}
+          >
+            <Calculator size={16} aria-hidden="true" />
+            <span>{activeSitting.board === "JAMB" ? "Calculator" : "Scientific calc"}</span>
+          </button>
           <button
             type="button"
             onClick={() => setDrawerOpen((open) => !open)}
@@ -293,6 +309,8 @@ export function StagedMockRunner({
           {activeSitting.sections.map((section) => {
             const active =
               currentIndex >= section.startIndex && currentIndex < section.endIndexExclusive
+            const yearSuffix =
+              typeof section.selectedYear === "number" ? ` · ${section.selectedYear}` : ""
             return (
               <button
                 key={section.subject}
@@ -308,6 +326,7 @@ export function StagedMockRunner({
                 )}
               >
                 {section.label}
+                {yearSuffix}
               </button>
             )
           })}
@@ -322,7 +341,11 @@ export function StagedMockRunner({
                 <BookOpen size={12} aria-hidden="true" />
                 {currentQuestion.subjectLabel}
               </Badge>
-              <Badge tone="neutral">{activeSitting.contentLabel}</Badge>
+              <Badge tone="neutral">
+                {typeof currentQuestion.year === "number"
+                  ? `${activeSitting.board} · ${currentQuestion.year}`
+                  : activeSitting.contentLabel}
+              </Badge>
             </div>
             <span className="text-caption font-bold text-muted nums-tabular">
               Question {currentIndex + 1} of {activeSitting.questions.length}
@@ -533,6 +556,11 @@ export function StagedMockRunner({
           </div>
         </div>
       )}
+      <ExamCalculator
+        board={activeSitting.board}
+        open={calcOpen}
+        onClose={() => setCalcOpen(false)}
+      />
     </section>
   )
 }

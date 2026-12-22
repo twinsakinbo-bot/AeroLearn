@@ -7,13 +7,17 @@ import { arrayUnion, collection, db, doc, getDoc, getDocs, increment, limit, que
 import { Award, BookOpen, Calculator, Check, ChevronLeft, ChevronRight, Loader2, Lock, Timer, Trophy, X, XCircle } from "lucide-react"
 import Link from "next/link"
 
+import { ExamCalculator } from "@/components/mock-exams/ExamCalculator"
 import { MockSubjectPicker } from "@/components/mock-exams/MockSubjectPicker"
 import { StagedMockRunner } from "@/components/mock-exams/StagedMockRunner"
+import {
+  SubjectYearOverlay,
+  type SubjectYearChoice,
+} from "@/components/mock-exams/SubjectYearOverlay"
 import { LibraryPendingNotice } from "@/components/ui/availability"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
-import { CalculatorPanel } from "@/components/calculator/calculator-panel"
 import { SUBJECTS } from "@/lib/constants"
 import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
 import {
@@ -24,7 +28,6 @@ import {
 import type {
   ClientSittingView,
   LearnerAttemptSummary,
-  SittingMode,
   SittingReviewResult,
 } from "@/lib/mock-sitting-engine"
 import type { OptionKey } from "@/lib/mock-sitting-fixtures"
@@ -164,7 +167,7 @@ export default function MockExamsPage() {
   const [availabilityError, setAvailabilityError] = useState<string | null>(null)
 
   const [stagedAvailable, setStagedAvailable] = useState(false)
-  const [stagedMode, setStagedMode] = useState<SittingMode>("quick_demo")
+  const [yearOverlayEval, setYearOverlayEval] = useState<Extract<SittingEvaluation, { ready: true }> | null>(null)
   const [stagedQuota, setStagedQuota] = useState<MockQuotaStatus | null>(null)
   const [stagedActiveAttempt, setStagedActiveAttempt] = useState<ClientSittingView | null>(null)
   const [stagedReview, setStagedReview] = useState<SittingReviewResult | null>(null)
@@ -256,7 +259,10 @@ export default function MockExamsPage() {
   }, [])
 
   const startStagedSitting = useCallback(
-    async (evaluation: SittingEvaluation) => {
+    async (
+      evaluation: SittingEvaluation,
+      subjectYears?: Record<string, SubjectYearChoice>,
+    ) => {
       if (!evaluation.ready) return
       const currentUser = auth.currentUser
       if (!currentUser) return
@@ -264,7 +270,7 @@ export default function MockExamsPage() {
       setBanner(null)
       try {
         const token = await currentUser.getIdToken()
-        const idempotencyKey = `app-${evaluation.board}-${stagedMode}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+        const idempotencyKey = `app-${evaluation.board}-full-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
         const response = await fetch("/api/mock-exams/sittings", {
           method: "POST",
           headers: {
@@ -275,8 +281,9 @@ export default function MockExamsPage() {
           body: JSON.stringify({
             action: "start",
             board: evaluation.board,
-            mode: stagedMode,
+            mode: "full",
             selectedSavedNames: evaluation.sections.map((s) => s.savedName),
+            subjectYears,
             idempotencyKey,
           }),
         })
@@ -293,6 +300,7 @@ export default function MockExamsPage() {
           setBanner({ tone: "error", text: json?.error || "Could not start the timed mock right now." })
           return
         }
+        setYearOverlayEval(null)
         setStagedReview(null)
         setStagedActiveAttempt(json.attempt)
       } catch {
@@ -301,7 +309,7 @@ export default function MockExamsPage() {
         setStagedBusy(false)
       }
     },
-    [stagedMode],
+    [],
   )
 
   const saveStagedAnswer = useCallback(
@@ -719,14 +727,11 @@ export default function MockExamsPage() {
           </span>
         </header>
 
-        {showCalculator && (
-          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCalculator(false) }}>
-            <div role="dialog" aria-modal="true" aria-label="Practice calculator" className="w-full max-w-sm max-h-[90vh] overflow-y-auto">
-              <div className="mb-2 flex justify-end"><button type="button" onClick={() => setShowCalculator(false)} className="rounded-full bg-surface p-2 text-foreground" aria-label="Close calculator"><X size={18} /></button></div>
-              <CalculatorPanel mode={examType === "JAMB" ? "basic" : "scientific"} />
-            </div>
-          </div>
-        )}
+        <ExamCalculator
+          board={examType}
+          open={showCalculator}
+          onClose={() => setShowCalculator(false)}
+        />
         <div className="mx-auto max-w-5xl">
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/[0.06] px-3 py-1.5 text-caption font-semibold text-accent">
@@ -944,140 +949,57 @@ export default function MockExamsPage() {
         )
       })()}
 
-      {showLegacyMockSetup && stagedAvailable && (
-        <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
-          <div>
-            <p className="text-body-sm font-bold text-foreground">Sample timed mock length</p>
-            <p className="text-caption text-muted">
-              Saves your active sitting, answers, and score to your account across reloads and sign-ins.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              aria-pressed={stagedMode === "quick_demo"}
-              onClick={() => setStagedMode("quick_demo")}
-              className={cn(
-                "min-h-[44px] rounded-lg border-2 px-3.5 text-caption font-bold transition-colors",
-                stagedMode === "quick_demo"
-                  ? "border-brand bg-brand/[0.08] text-brand"
-                  : "border-hairline bg-surface text-foreground hover:bg-surface-hover",
-              )}
-            >
-              Quick demo (8 Q · 5 mins)
-            </button>
-            <button
-              type="button"
-              aria-pressed={stagedMode === "full"}
-              onClick={() => setStagedMode("full")}
-              className={cn(
-                "min-h-[44px] rounded-lg border-2 px-3.5 text-caption font-bold transition-colors",
-                stagedMode === "full"
-                  ? "border-brand bg-brand/[0.08] text-brand"
-                  : "border-hairline bg-surface text-foreground hover:bg-surface-hover",
-              )}
-            >
-              Full length
-            </button>
-          </div>
-        </div>
-      )}
+      <div className={showLegacyMockSetup ? "mb-8" : ""}>
+        <MockSubjectPicker
+          eligibility={availability?.eligibility ?? null}
+          activeBoard={availability?.activeBoard ?? null}
+          onBoardChange={(board) => void checkAvailability(board)}
+          match={availability?.match ?? null}
+          savedSubjects={
+            availability?.savedSubjects ??
+            (Array.isArray(userProfile?.subjects) ? userProfile.subjects : [])
+          }
+          loading={availabilityLoading}
+          requestError={availabilityError}
+          onRetry={() => void checkAvailability(availability?.activeBoard ?? undefined)}
+          weeklyAllowance={{
+            remaining: stagedQuota ? stagedQuota.remaining : getLegacyWeeklyMockUsage(userProfile).remaining,
+            limit: stagedQuota ? stagedQuota.limit : getLegacyWeeklyMockUsage(userProfile).limit,
+            isPro: stagedQuota ? stagedQuota.isPro : Boolean(subscription?.isPro),
+            isSimulated: !stagedQuota,
+          }}
+          primaryActionLabel={stagedAvailable ? "Choose years & start mock" : undefined}
+          primaryActionBusy={stagedBusy}
+          onPrimaryAction={
+            stagedAvailable
+              ? (evalResult) => {
+                  if (evalResult.ready) setYearOverlayEval(evalResult)
+                }
+              : undefined
+          }
+        />
+      </div>
 
-      {journeyFlags?.isJss3JuniorTrack && journeyFlags.canAccessMockExamsRoute ? (
-        <section className="card mb-8 p-5 sm:p-6" aria-labelledby="bece-mock-heading">
-          <p className="text-caption font-bold uppercase tracking-wide text-brand">
-            JSS 3 · Junior Exit Prep
-          </p>
-          <h2 id="bece-mock-heading" className="mt-1 text-h3 font-bold text-foreground">
-            BECE / Junior WAEC timed mock
-          </h2>
-          <p className="mt-1 text-body-sm text-muted">
-            Choose up to {SUBJECT_CAP} of your JSS 3 subjects for a timed BECE paper. Senior JAMB, WAEC, and NECO boards stay hidden for JSS 3.
-          </p>
+      <SubjectYearOverlay
+        open={Boolean(yearOverlayEval)}
+        evaluation={yearOverlayEval}
+        match={availability?.match ?? null}
+        quotaSummary={
+          subscription?.isPro || stagedQuota?.isPro
+            ? "Pro · Unlimited timed mocks"
+            : (() => {
+                const q = stagedQuota ?? getLegacyWeeklyMockUsage(userProfile)
+                return `Uses 1 of ${q.remaining} free mock${q.remaining === 1 ? "" : "s"} left this week`
+              })()
+        }
+        busy={stagedBusy}
+        onClose={() => setYearOverlayEval(null)}
+        onConfirm={(subjectYears) => {
+          if (yearOverlayEval) void startStagedSitting(yearOverlayEval, subjectYears)
+        }}
+      />
 
-          <div className="mt-5 border-t border-hairline pt-5">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <label className="field-label">
-                Select JSS 3 subjects{" "}
-                <span className="text-accent">({selectedSubjects.length}/{SUBJECT_CAP})</span>
-              </label>
-              {selectedSubjects.length === 0 && (
-                <span className="text-caption font-semibold text-danger">Pick at least one</span>
-              )}
-            </div>
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-              {(normalizedProfile?.subjects.length ? normalizedProfile.subjects : SUBJECTS).map((subject) => {
-                const chosen = selectedSubjects.includes(subject)
-                return (
-                  <li key={subject}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExamType("BECE")
-                        toggleSubject(subject)
-                      }}
-                      className={cn(
-                        "flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border p-3 text-left text-body-sm font-medium transition-colors",
-                        chosen
-                          ? "border-accent/40 bg-accent/[0.06] text-accent"
-                          : "border-hairline text-muted hover:bg-surface-hover hover:text-foreground",
-                      )}
-                    >
-                      <span className="truncate">{subject}</span>
-                      {chosen && <Check size={14} className="shrink-0" aria-hidden="true" />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setExamType("BECE")
-                void start("BECE")
-              }}
-              disabled={selectedSubjects.length === 0 || fetching}
-              className="btn-primary min-h-[44px]"
-            >
-              {fetching && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {fetching ? "Loading BECE paper…" : "Start BECE timed mock"}
-            </button>
-            <Link href="/app/practice" className="btn-secondary min-h-[44px]">
-              Open JSS 3 curriculum practice
-            </Link>
-          </div>
-        </section>
-      ) : (
-        <div className={showLegacyMockSetup ? "mb-8" : ""}>
-          <MockSubjectPicker
-            eligibility={availability?.eligibility ?? null}
-            activeBoard={availability?.activeBoard ?? null}
-            onBoardChange={(board) => void checkAvailability(board)}
-            match={availability?.match ?? null}
-            savedSubjects={
-              availability?.savedSubjects ??
-              (Array.isArray(userProfile?.subjects) ? userProfile.subjects : [])
-            }
-            loading={availabilityLoading}
-            requestError={availabilityError}
-            onRetry={() => void checkAvailability(availability?.activeBoard ?? undefined)}
-            weeklyAllowance={{
-              remaining: stagedQuota ? stagedQuota.remaining : getLegacyWeeklyMockUsage(userProfile).remaining,
-              limit: stagedQuota ? stagedQuota.limit : getLegacyWeeklyMockUsage(userProfile).limit,
-              isPro: stagedQuota ? stagedQuota.isPro : Boolean(subscription?.isPro),
-              isSimulated: !stagedQuota,
-            }}
-            primaryActionLabel={stagedAvailable ? "Start sample timed mock" : undefined}
-            primaryActionBusy={stagedBusy}
-            onPrimaryAction={stagedAvailable ? (evalResult) => void startStagedSitting(evalResult) : undefined}
-          />
-        </div>
-      )}
-
-      {showLegacyMockSetup && !journeyFlags?.isJss3JuniorTrack && stagedAvailable && submittedStagedHistory.length > 0 && (
+      {showLegacyMockSetup && stagedAvailable && submittedStagedHistory.length > 0 && (
         <section className="card mb-8 p-5 sm:p-6" aria-labelledby="saved-mock-results-heading">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 id="saved-mock-results-heading" className="text-h4 font-bold text-foreground">
@@ -1095,7 +1017,7 @@ export default function MockExamsPage() {
               >
                 <div className="min-w-0">
                   <p className="text-body-sm font-semibold text-foreground">
-                    {item.board} ({item.mode === "quick_demo" ? "Quick demo" : "Full length"})
+                    {item.board} Timed Mock
                   </p>
                   <p className="text-caption text-muted nums-tabular">
                     {item.correctCount ?? 0} of {item.totalQuestions} correct ({item.percentage ?? 0}%)
@@ -1114,7 +1036,7 @@ export default function MockExamsPage() {
         </section>
       )}
 
-      {showLegacyMockSetup && !journeyFlags?.isJss3JuniorTrack && !stagedAvailable && (
+      {showLegacyMockSetup && !stagedAvailable && (
       <div className="card p-5 sm:p-6">
         <p className="mb-4 text-caption font-bold uppercase tracking-wide text-subtle">
           Legacy practice-bank mock setup (unchanged)

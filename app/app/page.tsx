@@ -262,11 +262,11 @@ export default function DashboardPage() {
           <div className="min-w-0 flex-1">
             <p className="font-bold">BECE / Junior WAEC prep</p>
             <p className="mt-1 text-muted">
-              Revise your JSS 3 class lessons and topic practice, or take a timed BECE mock (senior WAEC, NECO, and JAMB mocks stay hidden).
+              Revise your JSS 3 class lessons and curriculum practice. Timed BECE mocks are closed for now until BECE past questions are added.
             </p>
           </div>
-          <Link href="/app/mock-exams" className="btn-secondary min-h-[44px] shrink-0">
-            Open BECE mock
+          <Link href="/app/practice" className="btn-secondary min-h-[44px] shrink-0">
+            Open JSS 3 practice
           </Link>
         </div>
       )}

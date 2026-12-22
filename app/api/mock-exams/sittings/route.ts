@@ -33,6 +33,28 @@ function sanitizeStringArray(raw: unknown, max: number): string[] {
   return out
 }
 
+function sanitizeSubjectYears(raw: unknown): Record<string, number | "mixed"> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
+  const out: Record<string, number | "mixed"> = {}
+  let count = 0
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const slug = key.trim().toLowerCase().slice(0, 50)
+    if (!slug) continue
+    if (value === "mixed") {
+      out[slug] = "mixed"
+      count += 1
+    } else {
+      const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN
+      if (Number.isInteger(parsed) && parsed >= 1978 && parsed <= 2030) {
+        out[slug] = parsed
+        count += 1
+      }
+    }
+    if (count >= 12) break
+  }
+  return count > 0 ? out : undefined
+}
+
 function unavailableMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : ""
   if (message.includes("mock_sittings") || message.includes("start_mock_sitting_atomic")) {
@@ -123,8 +145,9 @@ export async function POST(request: NextRequest) {
           { status: 400, headers: NO_STORE_HEADERS },
         )
       }
-      const mode: SittingMode = isSittingMode(body.mode) ? body.mode : "quick_demo"
+      const mode: SittingMode = isSittingMode(body.mode) ? body.mode : "full"
       const selectedSavedNames = sanitizeStringArray(body.selectedSavedNames, 8)
+      const subjectYears = sanitizeSubjectYears(body.subjectYears)
       const idempotencyKey =
         typeof body.idempotencyKey === "string" && body.idempotencyKey.trim().length > 0
           ? body.idempotencyKey.trim().slice(0, 100)
@@ -135,6 +158,7 @@ export async function POST(request: NextRequest) {
         uid: gate.uid,
         board: body.board,
         selectedSavedNames,
+        subjectYears,
         mode,
         idempotencyKey,
       })

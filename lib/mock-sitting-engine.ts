@@ -41,6 +41,7 @@ export interface ClientSittingQuestion {
   readonly index: number
   readonly subject: string
   readonly subjectLabel: string
+  readonly year?: number
   readonly topicId: string
   readonly topicTitle: string
   readonly text: string
@@ -68,6 +69,7 @@ export interface ClientSittingView {
     readonly count: number
     readonly startIndex: number
     readonly endIndexExclusive: number
+    readonly selectedYear?: number | "mixed"
   }[]
   readonly questions: readonly ClientSittingQuestion[]
   readonly savedAnswers: Readonly<Record<string, OptionKey>>
@@ -79,6 +81,7 @@ export interface ReviewQuestionItem {
   readonly index: number
   readonly subject: string
   readonly subjectLabel: string
+  readonly year?: number
   readonly topicId: string
   readonly topicTitle: string
   readonly text: string

@@ -431,17 +431,25 @@ function makeNumericVariant(subject: string, index: number): QuestionSeed {
   }
 }
 
+const MIXED_YEAR_SPREAD = [2024, 2023, 2022, 2021] as const
+
 function buildSectionQuestions(input: {
   examType: "jamb" | "waec"
   subject: string
   count: number
   idPrefix: string
+  selectedYear?: number | "mixed"
 }): FixtureMockQuestion[] {
-  const { examType, subject, count, idPrefix } = input
+  const { examType, subject, count, idPrefix, selectedYear } = input
   const baseSeeds = SUBJECT_SEEDS[subject] ?? SUBJECT_SEEDS.english
   const passageSeeds = baseSeeds.filter((seed) => seed.hasPassage)
   const nonPassageSeeds = baseSeeds.filter((seed) => !seed.hasPassage)
   const items: FixtureMockQuestion[] = []
+  const fixedYear =
+    typeof selectedYear === "number" && Number.isInteger(selectedYear) ? selectedYear : null
+  const yearForIndex = (idx: number) =>
+    fixedYear ?? MIXED_YEAR_SPREAD[idx % MIXED_YEAR_SPREAD.length]
+  const seedShift = fixedYear ? Math.abs(fixedYear) % Math.max(1, nonPassageSeeds.length) : 0
 
   // Place contiguous passage items first (up to count).
   const passageTake = Math.min(passageSeeds.length, count)
@@ -451,7 +459,7 @@ function buildSectionQuestions(input: {
       id: `${idPrefix}-${subject}-p-${i + 1}`,
       examType,
       subject,
-      year: 2024,
+      year: yearForIndex(i),
       topicId: seed.topicId,
       topicTitle: seed.topicTitle,
       text: seed.text,
@@ -470,13 +478,13 @@ function buildSectionQuestions(input: {
   while (items.length < count) {
     const seed =
       fillerIndex < nonPassageSeeds.length
-        ? nonPassageSeeds[fillerIndex]
-        : makeNumericVariant(subject, fillerIndex)
+        ? nonPassageSeeds[(fillerIndex + seedShift) % nonPassageSeeds.length]
+        : makeNumericVariant(subject, fillerIndex + seedShift)
     items.push({
       id: `${idPrefix}-${subject}-q-${items.length + 1}`,
       examType,
       subject,
-      year: 2024,
+      year: yearForIndex(items.length),
       topicId: seed.topicId,
       topicTitle: seed.topicTitle,
       text: seed.text,
@@ -498,8 +506,9 @@ export function buildFixtureSittingQuestions(input: {
   waecSubject?: string
   mode: "full" | "quick_demo"
   sessionId: string
+  subjectYears?: Readonly<Record<string, number | "mixed">>
 }): { sections: AdmittedSection[]; questions: FixtureMockQuestion[] } {
-  const { board, mode, sessionId } = input
+  const { board, mode, sessionId, subjectYears } = input
   const examType = board === "JAMB" ? "jamb" : "waec"
 
   if (board === "JAMB") {
@@ -525,6 +534,7 @@ export function buildFixtureSittingQuestions(input: {
           subject,
           count,
           idPrefix: sessionId,
+          selectedYear: subjectYears?.[subject],
         }),
       )
       cursor += count
@@ -543,6 +553,7 @@ export function buildFixtureSittingQuestions(input: {
     subject,
     count,
     idPrefix: sessionId,
+    selectedYear: subjectYears?.[subject],
   })
   return { sections, questions }
 }

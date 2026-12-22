@@ -132,8 +132,8 @@ function subjectLabelFor(slug: string): string {
 
 function contentLabelFor(board: "JAMB" | "WAEC", mode: SittingMode): string {
   return mode === "quick_demo"
-    ? `Sample ${board} timed mock (staging · 8 questions)`
-    : `Sample ${board} timed mock (staging · full length)`
+    ? `${board} Quick Practice`
+    : `${board} Timed Mock`
 }
 
 function toSavedProfile(raw: Record<string, unknown> | null): SavedLearnerProfile {
@@ -169,6 +169,18 @@ export function buildQuotaStatus(input: {
   }
 }
 
+function sectionSelectedYear(
+  questions: readonly FixtureMockQuestion[],
+  startIndex: number,
+  endIndexExclusive: number,
+): number | "mixed" {
+  const slice = questions.slice(startIndex, endIndexExclusive)
+  if (slice.length === 0) return "mixed"
+  const firstYear = slice[0].year
+  if (!Number.isInteger(firstYear)) return "mixed"
+  return slice.every((q) => q.year === firstYear) ? firstYear : "mixed"
+}
+
 /**
  * Projects a stored active sitting to the client payload.
  * Explicitly strips `correctOption` and `explanation` so answer keys never leak.
@@ -184,6 +196,7 @@ export function toActiveClientView(row: StoredDurableSitting, nowMs: number): Cl
     index,
     subject: item.subject,
     subjectLabel: subjectLabelFor(item.subject),
+    year: item.year,
     topicId: item.topicId,
     topicTitle: item.topicTitle,
     text: item.text,
@@ -213,6 +226,7 @@ export function toActiveClientView(row: StoredDurableSitting, nowMs: number): Cl
     sections: row.sections.map((section) => ({
       ...section,
       label: subjectLabelFor(section.subject),
+      selectedYear: sectionSelectedYear(row.questions, section.startIndex, section.endIndexExclusive),
     })),
     questions,
     savedAnswers,
@@ -270,6 +284,7 @@ export function computeSittingReview(
       index,
       subject: question.subject,
       subjectLabel: subjectLabelFor(question.subject),
+      year: question.year,
       topicId: question.topicId,
       topicTitle: question.topicTitle,
       text: question.text,
@@ -459,6 +474,7 @@ export async function startDurableMockSitting(input: {
   uid: string
   board: MockExamBoard
   selectedSavedNames: readonly string[]
+  subjectYears?: Readonly<Record<string, number | "mixed">>
   mode: SittingMode
   idempotencyKey: string
   nowMs?: number
@@ -569,6 +585,7 @@ export async function startDurableMockSitting(input: {
     waecSubject,
     mode: input.mode,
     sessionId: attemptId,
+    subjectYears: input.subjectYears,
   })
 
   const sessionEnvelope = {
