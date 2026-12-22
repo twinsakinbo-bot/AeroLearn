@@ -13,6 +13,10 @@
       "schedule": "0 23 * * *"
     },
     {
+      "path": "/api/automation/aloc",
+      "schedule": "0 23 * * *"
+    },
+    {
       "path": "/api/automation/status-email",
       "schedule": "0 23 * * *"
     }

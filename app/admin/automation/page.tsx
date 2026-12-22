@@ -32,7 +32,7 @@ type Status = {
 
 const JOBS = [
   { id: "lessons", label: "Lessons", path: "/api/automation/lessons", icon: BookOpen, description: "Plan, write, and AI review up to three NERDC lesson steps." },
-  { id: "aloc", label: "ALOC bank refresh", path: "/api/automation/aloc", icon: Database, description: "Previous ALOC refresh results remain available below. Existing practice is unchanged." },
+  { id: "aloc", label: "ALOC bank refresh", path: "/api/automation/aloc", icon: Database, description: "Fetch one rotating JAMB or WAEC batch from ALOC, run AI review, and import clean non-duplicate questions." },
   { id: "email", label: "Admin email", path: "/api/automation/status-email", icon: Mail, description: "Send the receipt queue and latest job results to the admin email." },
 ] as const
 
