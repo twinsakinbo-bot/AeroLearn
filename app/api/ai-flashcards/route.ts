@@ -14,7 +14,7 @@
  * a long lesson had no room to answer in.
  */
 import { NextResponse } from "next/server"
-import { aiKey, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
+import { aiConfigured, aiLessonTextOnly, aiModel, chatCompletion } from "@/lib/ai-provider"
 
 import { parseAiRows } from "@/lib/ai-json"
 import { requireUser } from "@/lib/api-auth"
@@ -30,7 +30,6 @@ const MAX_TOKENS = 4_000
 /** Where a wrapped array hides: JSON mode can only return an object. */
 const ROW_KEYS = ["flashcards", "cards", "terms", "items", "data"]
 
-const apiKey = aiKey
 
 const SYSTEM =
   "You write revision flashcards for Nigerian secondary school students. You " +
@@ -105,6 +104,7 @@ async function ask(prompt: string, jsonMode: boolean): Promise<string> {
 export async function POST(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
+  if (aiLessonTextOnly()) return NextResponse.json({ error: "Only the lesson text tutor is available right now." }, { status: 503 })
   const limited = await enforceAiRateLimit(gate.uid)
   if (limited) return limited
 
@@ -117,9 +117,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (!apiKey) {
+    if (!aiConfigured()) {
       return NextResponse.json(
-        { error: "AI is currently unavailable (API key not configured)" },
+        { error: "AI is temporarily unavailable." },
         { status: 503 },
       )
     }
@@ -137,28 +137,10 @@ export async function POST(req: Request) {
     if (quota) return quota
 
     const prompt = buildPrompt(content)
-    let flashcards: Flashcard[] = []
-
-    for (const jsonMode of [true, false]) {
-      let reply = ""
-      try {
-        reply = await ask(prompt, jsonMode)
-      } catch (error) {
-        console.error(`ai-flashcards: Groq call failed (jsonMode=${jsonMode}):`, error)
-        continue
-      }
-
-      flashcards = parseAiRows(reply, ROW_KEYS)
-        .map(toCard)
-        .filter((card): card is Flashcard => card !== null)
-
-      if (flashcards.length > 0) break
-      console.error(
-        `ai-flashcards: nothing usable in the reply (jsonMode=${jsonMode}):`,
-        reply.slice(0, 500),
-      )
-    }
-
+    const reply = await ask(prompt, true)
+    const flashcards = parseAiRows(reply, ROW_KEYS)
+      .map(toCard)
+      .filter((card): card is Flashcard => card !== null)
     if (flashcards.length === 0) {
       return NextResponse.json(
         { error: "No cards could be made from this lesson. Try again in a moment." },

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { requireAdmin } from "@/lib/api-auth"
 import { getAdminDb } from "@/lib/db-admin"
+import { aiLessonAutomationConfigured } from "@/lib/ai-provider"
 import cronConfig from "@/vercel.json"
 import { webSearchConfigured, webSearchProvider } from "@/lib/web-search"
 
@@ -35,9 +36,9 @@ export async function GET(request: Request) {
       updatedAt: aloc.updatedAt || null,
     },
     email: { lastSentDay: email.lastSentDay || null, sentAt: email.sentAt || null },
-    counts: { published: count("published"), awaitingReview: count("awaiting_ai_review"), needsRevision: count("needs_revision"), pendingReceipts: receipts.size },
+    counts: { published: count("published"), awaitingReview: count("awaiting_ai_review") + count("staff_review"), needsRevision: count("needs_revision"), pendingReceipts: receipts.size },
     configured: {
-      lessons: Boolean(process.env.CRON_SECRET && (process.env.COARENA_API_KEY || process.env.AETHER_API_KEY)),
+      lessons: Boolean(process.env.CRON_SECRET && aiLessonAutomationConfigured()),
       aloc: false,
       email: Boolean(process.env.CRON_SECRET && process.env.RESEND_API_KEY),
       webSearch: webSearchConfigured(),

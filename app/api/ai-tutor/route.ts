@@ -8,13 +8,11 @@
  * up a bill either.
  */
 import { NextResponse } from 'next/server'
-import { aiKey, aiModel, aiVisionModel, chatCompletion, transcribeAudio } from "@/lib/ai-provider"
+import { aiConfigured, aiLessonTextOnly, aiModel, chatCompletion } from "@/lib/ai-provider"
 
 import { requireUser } from '@/lib/api-auth'
 import { enforceAiRateLimit } from '@/lib/ai-rate-limit'
 
-// Initialize Groq API
-const apiKey = aiKey
 
 /** Trimmed to keep a caller from paying for someone else's essay. */
 const cap = (value: unknown, limit: number) => String(value ?? "").slice(0, limit)
@@ -22,13 +20,14 @@ const cap = (value: unknown, limit: number) => String(value ?? "").slice(0, limi
 export async function POST(req: Request) {
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
+  if (aiLessonTextOnly()) return NextResponse.json({ error: "Only the lesson text tutor is available right now." }, { status: 503 })
   const limited = await enforceAiRateLimit(gate.uid)
   if (limited) return limited
 
   try {
     const { question, selectedAnswer, correctAnswer, options, subject } = await req.json()
 
-    if (!apiKey) {
+    if (!aiConfigured()) {
       return NextResponse.json(
         { error: "AI Tutor is currently unavailable (API key not configured)" },
         { status: 503 }

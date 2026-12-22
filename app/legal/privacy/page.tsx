@@ -184,9 +184,7 @@ export default function PrivacyPolicyPage() {
       <section>
         <h2>5. AI features and what reaches them</h2>
         <p>
-          The AI tutor, essay grader, flashcard generator, quiz generator and timetable builder work
-          by sending your request to <strong>Coarena Model API</strong> when configured, or the existing Aether gateway during the transition. The gateway routes it to an AI
-          provider and returns the answer.
+          When AI is enabled, the tutor, essay grader, flashcard generator and quiz generator send your request through <strong>Vercel AI Gateway</strong>. Google handles text and images. Voice notes are currently disabled in this version.
         </p>
         <p>What is sent is limited to what the feature needs:</p>
         <ul>
@@ -194,14 +192,11 @@ export default function PrivacyPolicyPage() {
           <li>The lesson or question you are working on, so the answer is about the right topic</li>
           <li>The essay text you submitted for grading</li>
           <li>
-            For a photo or voice note, the file itself — a voice note is transcribed first, and the
-            transcript is what the model sees
+            For a question about an uploaded photo, the image itself.
           </li>
         </ul>
         <p>
-          Your name, email address and school are <strong>not</strong> included in these requests, and
-          no data from your Google sign-in is sent to the gateway. We do not use your conversations to train
-          any model. Treat AI answers as
+          We do not send your account profile or Google sign-in data with these requests. Text or images can contain anything you include, so avoid adding personal details. We request that providers do not use these inputs for training; this does not mean the providers never retain information. Treat AI answers as
           study help rather than fact: they can be wrong, and they are not a substitute for your
           teacher.
         </p>
@@ -223,7 +218,7 @@ export default function PrivacyPolicyPage() {
             <strong>Vercel</strong> — hosting and content delivery for the website and API.
           </li>
           <li>
-            <strong>Coarena Model API, Aether AI Gateway and their model providers</strong> — AI inference for the features in section 5.
+            <strong>Vercel AI Gateway and Google</strong> — AI processing when the applicable features in section 5 are enabled.
           </li>
           <li>
             <strong>Resend</strong> — sending transactional email (verification, password reset,

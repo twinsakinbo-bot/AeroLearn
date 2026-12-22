@@ -14,7 +14,7 @@ type Draft = Topic & {
   classLevel: string
   subject: string
   content: string
-  status: "writing" | "awaiting_ai_review" | "needs_revision" | "published"
+  status: "writing" | "awaiting_ai_review" | "needs_revision" | "staff_review" | "published"
   review?: { approved: boolean; issues: string[] }
   publishedLessonId?: string
 }
@@ -109,9 +109,9 @@ export default function LessonGeneratorPage() {
         if (stop.current) break
         try {
           let draft = drafts[title]
-          if (draft?.status === "published") continue
+          if (draft?.status === "published" || draft?.status === "staff_review") continue
           if (!draft || draft.status !== "awaiting_ai_review") {
-            setStatus(`Writing ${title}… retrying temporary AI errors up to five times`)
+            setStatus(`Writing ${title}… saving each completed section`)
             const data = await pipeline("POST", { action: "write", classLevel, subject, topicTitle: title })
             draft = data.draft
             setDrafts((previous) => ({ ...previous, [title]: draft }))
@@ -130,14 +130,14 @@ export default function LessonGeneratorPage() {
           if (saved?.drafts?.[index]) setDrafts((previous) => ({ ...previous, [title]: saved.drafts[index] }))
         }
       }
-      setStatus(`${published} published after AI review · ${held} held for revision · ${failed} waiting to retry${stop.current ? " · stopped" : ""}.`)
+      setStatus(`${published} published after AI review · ${held} held as drafts · ${failed} waiting to retry${stop.current ? " · stopped" : ""}.`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Generation stopped.")
       setStatus(`${published} published · ${held} held. You can resume the remaining topics.`)
     } finally { setWorking(false) }
   }
 
-  const remaining = plan?.topics.filter((topic) => drafts[topic.title]?.status !== "published").length || 0
+  const remaining = plan?.topics.filter((topic) => drafts[topic.title]?.status !== "published" && drafts[topic.title]?.status !== "staff_review").length || 0
 
   return (
     <div className="animate-fade-in space-y-5">
@@ -194,11 +194,11 @@ export default function LessonGeneratorPage() {
                     <div className="min-w-0 flex-1">
                       <p className="text-body-sm font-semibold text-foreground">{index + 1}. {topic.title}</p>
                       <p className="mt-1 text-caption text-muted">{topic.term} · {topic.scope}</p>
-                      <p className="mt-1 text-caption font-semibold text-muted">{draft?.status === "published" ? "Published after AI review" : draft?.status === "needs_revision" ? "Held for revision" : draft?.status === "awaiting_ai_review" ? "Awaiting AI review" : draft?.status === "writing" ? "Partly written — will resume" : "Not written"}</p>
+                      <p className="mt-1 text-caption font-semibold text-muted">{draft?.status === "published" ? "Published after AI review" : draft?.status === "staff_review" ? "Ready for staff review" : draft?.status === "needs_revision" ? "Held for revision" : draft?.status === "awaiting_ai_review" ? "Awaiting AI review" : draft?.status === "writing" ? "Partly written — will resume" : "Not written"}</p>
                     </div>
                     {draft?.status === "published" && draft.publishedLessonId ? (
                       <Link href={`/admin/lesson-editor?lesson=${draft.publishedLessonId}`} className="btn-secondary btn-sm">Find a video</Link>
-                    ) : <button type="button" className="btn-secondary btn-sm" disabled={working} onClick={() => void runTopics([topic.title])}>{draft?.status === "needs_revision" ? "Revise and review" : "Write and review"}</button>}
+                    ) : draft?.status === "staff_review" ? <button type="button" className="btn-secondary btn-sm" onClick={() => { void navigator.clipboard.writeText(draft.content).then(() => setStatus("Draft copied for staff review."), () => setError("Could not copy this draft.")) }}>Copy draft</button> : <button type="button" className="btn-secondary btn-sm" disabled={working} onClick={() => void runTopics([topic.title])}>{draft?.status === "needs_revision" ? "Revise and review" : "Write and review"}</button>}
                   </div>
                   {draft?.review?.issues?.length ? <ul className="ml-8 mt-2 list-disc text-caption text-warn">{draft.review.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : null}
                   {draft?.content && <details className="ml-8 mt-2"><summary className="cursor-pointer text-caption text-accent">Read draft</summary><pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-sunken p-3 text-caption text-foreground">{draft.content}</pre></details>}

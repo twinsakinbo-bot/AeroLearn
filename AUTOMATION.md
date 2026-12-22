@@ -11,7 +11,7 @@ The admin can monitor recent results and run a job immediately at `/admin/automa
 
 Submitting a transfer receipt also requests an immediate admin email. **Only an admin checks payment and approves a plan.** A failed email does not discard the receipt; the daily digest still lists it.
 
-Required production secrets: `CRON_SECRET`, `COARENA_API_KEY`, `ALOC_ACCESS_TOKEN`, and `RESEND_API_KEY`. Set `ADMIN_NOTIFICATION_EMAIL` to override the admin account's email address. The AI tutor can search Wikipedia for educational references without a key. A full web search can use `TAVILY_API_KEY` or `BRAVE_SEARCH_API_KEY`; Tavily takes priority when both are configured. **Quiz me** needs no additional key. Wikipedia is not an official NERDC curriculum source or a live news feed.
+Required production secrets: `CRON_SECRET`, `ALOC_ACCESS_TOKEN`, and `RESEND_API_KEY`. Set `ADMIN_NOTIFICATION_EMAIL` to override the admin account's email address. AI-dependent jobs also require the corresponding verified Gateway switches (see [gateway cutover](docs/vercel-ai-cutover.md)). The AI tutor can search Wikipedia for educational references without a key. A full web search can use `TAVILY_API_KEY` or `BRAVE_SEARCH_API_KEY`; Tavily takes priority when both are configured. **Quiz me** needs no additional key. Wikipedia is not an official NERDC curriculum source or a live news feed.
 
 The legacy automatic ALOC bank refresh is paused. Its old route does not fetch, review, or import provider questions. Existing question records, the refresh cursor, and historical runs are left untouched. Existing practice and admin history remain available.
 
