@@ -1,5 +1,6 @@
-import { fetchSimulatedAlocCatalog } from "./aloc-catalog-adapter"
+import { fetchSimulatedAlocCatalog, type AlocCatalogFetchResult } from "./aloc-catalog-adapter"
 import { normalizeLearnerProfile } from "./learner-profile"
+import { assembleSittingQuestionsWithLiveBank } from "./live-question-bank"
 import { FREE_WEEKLY_MOCK_LIMIT, getWatWeekWindow, type MockQuotaStatus } from "./mock-quota"
 import {
   ALOC_JAMB_PRESET,
@@ -24,7 +25,6 @@ import type {
   TopicGapSummary,
 } from "./mock-sitting-engine"
 import {
-  buildFixtureSittingQuestions,
   type FixtureMockQuestion,
   type OptionKey,
 } from "./mock-sitting-fixtures"
@@ -61,6 +61,12 @@ export interface StoredDurableSitting {
 
 export interface DurableMockRepository {
   getUserProfile(uid: string): Promise<Record<string, unknown> | null>
+  getLiveCatalog?(input: { board: MockExamBoard; nowMs: number }): Promise<AlocCatalogFetchResult | null>
+  listBankQuestions?(input: {
+    board: "JAMB" | "WAEC"
+    subjects: readonly string[]
+    nowMs: number
+  }): Promise<FixtureMockQuestion[]>
   listUserSittings(uid: string, limit: number): Promise<StoredDurableSitting[]>
   getSittingById(attemptId: string): Promise<StoredDurableSitting | null>
   countChargedInWeek(uid: string, weekKey: string): Promise<number>
@@ -527,8 +533,11 @@ export async function startDurableMockSitting(input: {
     }
   }
 
-  // 2. Match saved subjects against simulated catalog (0 quota charged).
-  const catalog = fetchSimulatedAlocCatalog({ scenario: "default", nowMs })
+  // 2. Match saved subjects against live bank catalog (falling back to simulated metadata when empty).
+  const liveCatalog = input.repo.getLiveCatalog
+    ? await input.repo.getLiveCatalog({ board: input.board, nowMs }).catch(() => null)
+    : null
+  const catalog = liveCatalog ?? fetchSimulatedAlocCatalog({ scenario: "default", nowMs })
   if (!catalog.ok) {
     return {
       ok: false,
@@ -561,7 +570,7 @@ export async function startDurableMockSitting(input: {
     }
   }
 
-  // 3. Build verified fixture sitting & run strict admission BEFORE touching quota.
+  // 3. Assemble sitting from live Supabase practice_questions (with safe fallback) & run admission BEFORE touching quota.
   const attemptId = `sit-${nowMs.toString(36)}-${Math.random().toString(36).slice(2, 8)}`
   const durationSeconds =
     input.mode === "quick_demo"
@@ -578,14 +587,23 @@ export async function startDurableMockSitting(input: {
       : undefined
   const waecSubject =
     input.board === "WAEC" ? evaluation.sections[0]?.alocSlug : undefined
+  const requestedSlugs =
+    input.board === "JAMB" ? ["english", ...(electives ?? [])] : [waecSubject ?? "english"]
 
-  const built = buildFixtureSittingQuestions({
+  const liveQuestions = input.repo.listBankQuestions
+    ? await input.repo
+        .listBankQuestions({ board: input.board, subjects: requestedSlugs, nowMs })
+        .catch(() => [])
+    : []
+
+  const built = assembleSittingQuestionsWithLiveBank({
     board: input.board,
     electives,
     waecSubject,
     mode: input.mode,
     sessionId: attemptId,
     subjectYears: input.subjectYears,
+    liveQuestions,
   })
 
   const sessionEnvelope = {
@@ -643,7 +661,7 @@ export async function startDurableMockSitting(input: {
     idempotencyKey: input.idempotencyKey,
     board: input.board,
     mode: input.mode,
-    contentIdentity: "synthetic_fixture",
+    contentIdentity: built.contentIdentity,
     weekKey: window.weekKey,
     isPro,
     weeklyLimit: FREE_WEEKLY_MOCK_LIMIT,

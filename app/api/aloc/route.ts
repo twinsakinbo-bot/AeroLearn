@@ -49,6 +49,7 @@ const SUBJECTS: Record<string, string> = {
 const EXAM_TYPES: Record<string, string> = {
   utme: "JAMB",
   wassce: "WAEC",
+  neco: "NECO",
   "post-utme": "Post-UTME",
 }
 

@@ -15,7 +15,7 @@ const SUBJECTS = [
   "commerce", "accounting", "government", "history", "geography",
   "literature", "crk", "irk", "civiceducation",
 ]
-const EXAMS = ["utme", "wassce"]
+const EXAMS = ["utme", "wassce", "neco"]
 const YEARS = [2024, 2023, 2022]
 
 async function execute(request: Request) {

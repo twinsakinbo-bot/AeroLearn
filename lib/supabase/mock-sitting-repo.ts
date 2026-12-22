@@ -5,9 +5,15 @@ import type {
   DurableMockRepository,
   StoredDurableSitting,
 } from "@/lib/durable-mock-sittings"
+import {
+  buildLiveBankCatalogResult,
+  normalizeBankRowToMockQuestion,
+  type RawBankQuestionRow,
+} from "@/lib/live-question-bank"
 import type { AdmittedSection } from "@/lib/mock-sitting-admission"
 import type { SittingMode, SittingReviewResult } from "@/lib/mock-sitting-engine"
 import type { FixtureMockQuestion, OptionKey } from "@/lib/mock-sitting-fixtures"
+import type { MockExamBoard } from "@/lib/mock-subject-catalog"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 interface DbMockSittingRow {
@@ -55,11 +61,60 @@ function mapRow(row: DbMockSittingRow): StoredDurableSitting {
   }
 }
 
+export async function fetchPracticeQuestionRowsForBoard(
+  board: MockExamBoard,
+  maxRows = 2_500,
+): Promise<RawBankQuestionRow[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("practice_questions")
+    .select("id, data")
+    .filter("data->>exam", "eq", board)
+    .limit(maxRows)
+
+  if (error) {
+    console.warn(`Could not read live practice_questions for ${board}:`, error.message)
+    return []
+  }
+
+  return ((data ?? []) as Array<{ id?: unknown; data?: unknown }>)
+    .filter(
+      (row): row is { id: string; data: Record<string, unknown> } =>
+        typeof row.id === "string" &&
+        Boolean(row.data) &&
+        typeof row.data === "object" &&
+        !Array.isArray(row.data),
+    )
+    .map((row) => ({ id: row.id, data: row.data }))
+}
+
 export function createSupabaseDurableMockRepository(): DurableMockRepository {
   return {
     async getUserProfile(uid: string) {
       const snap = await getAdminDb().collection("users").doc(uid).get()
       return snap.exists ? ((snap.data() as Record<string, unknown> | undefined) ?? null) : null
+    },
+
+    async getLiveCatalog({ board, nowMs }) {
+      const rows = await fetchPracticeQuestionRowsForBoard(board)
+      if (rows.length === 0) return null
+      const live = buildLiveBankCatalogResult({ rows, board, nowMs })
+      return live.entries.length > 0 ? live : null
+    },
+
+    async listBankQuestions({ board, subjects, nowMs }) {
+      const rows = await fetchPracticeQuestionRowsForBoard(board)
+      if (rows.length === 0) return []
+      const wanted = new Set(subjects)
+      const expectedExamType: "jamb" | "waec" = board === "JAMB" ? "jamb" : "waec"
+      const maxYear = new Date(nowMs).getUTCFullYear()
+      const out: FixtureMockQuestion[] = []
+      for (const row of rows) {
+        const normalized = normalizeBankRowToMockQuestion({ row, expectedExamType, maxYear })
+        if (normalized && wanted.has(normalized.subject)) {
+          out.push(normalized)
+        }
+      }
+      return out
     },
 
     async listUserSittings(uid: string, limit: number) {

@@ -25,14 +25,14 @@ type Status = {
   lessonJob: { lastResults: Outcome[]; history: Outcome[]; sourceErrors: string[] }
   alocJob: { paused?: boolean; lastResult: Outcome | null; history: Outcome[] }
   email: { lastSentDay: string | null }
-  counts: { published: number; awaitingReview: number; needsRevision: number; pendingReceipts: number }
+  counts: { published: number; awaitingReview: number; needsRevision: number; pendingReceipts: number; openReports?: number }
   configured: { lessons: boolean; aloc: boolean; email: boolean; webSearch: boolean; webSearchProvider: string }
   schedules: Array<{ path: string; schedule: string }>
 }
 
 const JOBS = [
   { id: "lessons", label: "Lessons", path: "/api/automation/lessons", icon: BookOpen, description: "Plan, write, and AI review up to three NERDC lesson steps." },
-  { id: "aloc", label: "ALOC bank refresh", path: "/api/automation/aloc", icon: Database, description: "Fetch one rotating JAMB or WAEC batch from ALOC, run AI review, and import clean non-duplicate questions." },
+  { id: "aloc", label: "ALOC bank refresh", path: "/api/automation/aloc", icon: Database, description: "Fetch one rotating JAMB, WAEC, or NECO batch from ALOC, run AI review, and import clean non-duplicate questions." },
   { id: "email", label: "Admin email", path: "/api/automation/status-email", icon: Mail, description: "Send the receipt queue and latest job results to the admin email." },
 ] as const
 
@@ -100,12 +100,13 @@ export default function AutomationPage() {
       {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 p-4 text-body-sm text-danger">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-success/30 bg-success/5 p-4 text-body-sm text-success">{notice}</p>}
       {loading ? <p className="text-body-sm text-muted">Loading automation status…</p> : status && <>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {[
             ["Published lessons", status.counts.published, "/admin/curriculum"],
-            ["Awaiting AI review", status.counts.awaitingReview, "/admin/lesson-generator"],
+            ["Ready to publish", status.counts.awaitingReview, "/admin/lesson-generator"],
             ["Needs revision", status.counts.needsRevision, "/admin/lesson-generator"],
             ["Receipts to approve", status.counts.pendingReceipts, "/admin/subscriptions"],
+            ["Open student reports", status.counts.openReports ?? 0, "/admin/reports"],
           ].map(([label, value, href]) => <Link key={label} href={String(href)} className="card-interactive p-5">
             <span className="block text-caption text-muted">{label}</span><span className="mt-2 block text-h2 font-bold text-foreground">{value}</span>
           </Link>)}

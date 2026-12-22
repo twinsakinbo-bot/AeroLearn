@@ -99,6 +99,7 @@ const SUBJECTS = [
 const EXAMS = [
   { slug: "utme", label: "JAMB (UTME)" },
   { slug: "wassce", label: "WAEC (WASSCE)" },
+  { slug: "neco", label: "NECO (SSCE)" },
   { slug: "post-utme", label: "Post-UTME" },
 ] as const
 

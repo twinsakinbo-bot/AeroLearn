@@ -12,6 +12,7 @@ import {
   Ticket,
   Database,
   FileText,
+  Flag,
   Sparkles,
   HelpCircle,
   LayoutDashboard,
@@ -77,6 +78,7 @@ const NAV: NavGroup[] = [
     items: [
       { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
       { label: "Automation", href: "/admin/automation", icon: Activity },
+      { label: "Student reports", href: "/admin/reports", icon: Flag },
     ],
   },
   {

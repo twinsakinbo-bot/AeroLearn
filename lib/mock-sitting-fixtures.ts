@@ -24,7 +24,7 @@ export interface FixtureMockQuestion {
     readonly contentSource: "historical"
     readonly reviewStatus: "approved"
   }
-  readonly contentIdentity: "synthetic_fixture"
+  readonly contentIdentity: "synthetic_fixture" | "live_bank"
 }
 
 type QuestionSeed = {

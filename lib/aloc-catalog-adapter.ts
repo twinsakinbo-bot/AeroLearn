@@ -38,7 +38,7 @@ export interface AlocCatalogEntry {
 export type AlocCatalogFetchResult =
   | {
       ok: true
-      source: "simulated"
+      source: "simulated" | "live_bank"
       scenario: AlocCatalogScenario
       fetchedAt: string
       cacheTtlSeconds: number

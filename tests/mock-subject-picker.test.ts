@@ -428,6 +428,9 @@ test("POST /api/mock-exams/availability enforces auth, sends no-store, and perfo
       }
       if (specifier === "@/lib/aloc-catalog-adapter") return catalogAdapter
       if (specifier === "@/lib/learner-profile") return { normalizeLearnerProfile }
+      if (specifier === "@/lib/live-question-bank") return { buildLiveBankCatalogResult: () => ({ ok: true, source: "live_bank", entries: [] }) }
+      if (specifier === "@/lib/supabase/admin") return { isSupabaseAdminConfigured: () => false }
+      if (specifier === "@/lib/supabase/mock-sitting-repo") return { fetchPracticeQuestionRowsForBoard: async () => [] }
       if (specifier === "@/lib/mock-subject-matcher") return matcher
       throw new Error(`Unexpected import: ${specifier}`)
     },
