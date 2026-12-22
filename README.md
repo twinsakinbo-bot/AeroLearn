@@ -2,6 +2,19 @@
 
 AeroLearn is a Nigerian secondary-school learning platform for WAEC, NECO and JAMB preparation. This repository contains a Next.js web app and PWA, Supabase data and storage migrations, a local-first desktop UI built with Vite, and a Tauri desktop shell. The existing document-store adapters in `lib/db.ts` and `lib/db-admin.ts` map Firestore-style calls to Supabase tables; `firestore.rules` and `storage.rules` are retained migration references, not the live authorization layer.
 
+
+## Open source and community
+
+The original software source code that the maintainers have the right to license is available under the [Apache License 2.0](LICENSE). See [license scope](LICENSE-SCOPE.md) for excluded content, trademarks, third-party assets and retained rights. Existing notices and separately licensed components remain in force.
+
+- [Contributing and local development](CONTRIBUTING.md)
+- [Security reporting](SECURITY.md)
+- [Community standards](CODE_OF_CONDUCT.md)
+- [Maintenance priorities](ROADMAP.md)
+- [Open an issue](https://github.com/twinsakinbo-bot/AeroLearn/issues) or propose a pull request.
+
+The code license does not include access to the hosted service, credentials, paid features, or third-party services. Self-hosted instances use their own configuration and resources.
+
 ## Requirements
 
 - Node.js 22 or newer and npm 10 or newer
