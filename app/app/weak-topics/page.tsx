@@ -11,6 +11,7 @@ import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { ProgressBar } from "@/components/ui/progress-bar"
 import { StatCard } from "@/components/ui/stat-card"
+import { buildSubjectEvidenceNote } from "@/lib/weak-topic-engine"
 import { cn } from "@/lib/utils"
 
 /**
@@ -198,11 +199,13 @@ export default function WeakTopicsPage() {
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                     <p className="text-caption text-muted">
-                      {row.attempted === 0
-                        ? "No questions answered yet"
-                        : `${row.correct} of ${row.attempted} answered correctly${
-                            untested ? ` — ${MIN_SAMPLE - row.attempted} more for a verdict` : ""
-                          }`}
+                      {buildSubjectEvidenceNote({
+                        subject: row.subject,
+                        attempted: row.attempted,
+                        correct: row.correct,
+                        accuracy: row.accuracy,
+                        minSample: MIN_SAMPLE,
+                      })}
                     </p>
                     <Link
                       href={`/app/practice?subject=${encodeURIComponent(row.subject)}`}

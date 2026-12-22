@@ -6,6 +6,7 @@ import { BookOpen, CheckCircle2, EyeOff, FlaskConical, History, Save } from "luc
 
 import { MockSubjectPicker } from "@/components/mock-exams/MockSubjectPicker"
 import { LearningPathFields } from "@/components/onboarding/LearningPathFields"
+import { PreviewNavBar } from "@/components/preview/PreviewNavBar"
 import { Badge } from "@/components/ui/badge"
 import { Logo } from "@/components/ui/logo"
 import { getNavGroupsForLearner } from "@/components/ui/nav-config"
@@ -297,24 +298,14 @@ export function OnboardingMocksPreviewHarness() {
             </Badge>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href="/preview/mock-subject-picker"
-              className="btn-secondary hidden min-h-[44px] sm:inline-flex"
-            >
-              Subject picker
-            </Link>
-            <Link
-              href="/preview/timed-mock"
-              className="btn-secondary hidden min-h-[44px] md:inline-flex"
-            >
-              Timed mock
-            </Link>
             <ThemeToggle className="h-11 w-11 shrink-0" />
           </div>
         </div>
       </header>
 
       <main id="main" className="container-page space-y-6 py-6 sm:py-8">
+        <PreviewNavBar active="onboarding-and-mocks" />
+
         <div>
           <p className="eyebrow mb-2">Preview only · Live site unchanged</p>
           <h1 className="text-h1 text-foreground">Setup & mock rules</h1>
