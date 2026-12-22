@@ -16,7 +16,11 @@ import { PageHeader } from "@/components/ui/page-header"
 import { CalculatorPanel } from "@/components/calculator/calculator-panel"
 import { SUBJECTS } from "@/lib/constants"
 import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
-import type { MockQuotaStatus } from "@/lib/mock-quota"
+import {
+  buildLegacyWeeklyMockProfilePatch,
+  getLegacyWeeklyMockUsage,
+  type MockQuotaStatus,
+} from "@/lib/mock-quota"
 import type {
   ClientSittingView,
   LearnerAttemptSummary,
@@ -438,17 +442,13 @@ export default function MockExamsPage() {
     if (!uid || selectedSubjects.length === 0) return
 
     if (!subscription?.isPro) {
-      const today = new Date()
-      const lastExam = userProfile?.lastMockExamDate ? new Date(userProfile.lastMockExamDate) : null
-      if (lastExam) {
-        const diffDays = Math.ceil(Math.abs(today.getTime() - lastExam.getTime()) / (1000 * 60 * 60 * 24))
-        if (diffDays < 7) {
-          setBanner({
-            tone: "error",
-            text: `Free users get up to 2 mocks per week. You have ${7 - diffDays} day${7 - diffDays === 1 ? "" : "s"} left before reset.`,
-          })
-          return
-        }
+      const weeklyUsage = getLegacyWeeklyMockUsage(userProfile)
+      if (weeklyUsage.remaining <= 0) {
+        setBanner({
+          tone: "error",
+          text: `You've used all ${weeklyUsage.limit} free timed mocks this week. ${weeklyUsage.resetsLabel}, or upgrade to Pro for unlimited mocks.`,
+        })
+        return
       }
     }
 
@@ -494,9 +494,12 @@ export default function MockExamsPage() {
       setState("active")
 
       if (!subscription?.isPro) {
-        await updateDoc(doc(db, "users", uid), {
-          lastMockExamDate: new Date().toISOString(),
-        })
+        const quotaPatch = buildLegacyWeeklyMockProfilePatch(userProfile)
+        await updateDoc(doc(db, "users", uid), quotaPatch)
+        setUserProfile((prev: Record<string, unknown> | null) => ({
+          ...(prev ?? {}),
+          ...quotaPatch,
+        }))
       }
     } catch (error) {
       console.error("Failed to load questions:", error)
@@ -916,26 +919,29 @@ export default function MockExamsPage() {
         />
       )}
 
-      {showLegacyMockSetup && !subscription?.isPro && (
-        <div className="card p-4 mb-6 border-accent/30 bg-accent/[0.04]">
-          <div className="flex items-start gap-3">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/[0.12] text-accent">
-              <Lock size={18} aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-body font-semibold text-foreground">Free tier limit</h2>
-              <p className="mt-1 text-body-sm text-muted">
-                Free accounts include up to 2 mocks per week
-                {stagedQuota ? ` (${stagedQuota.resetsLabel})` : ""}.{" "}
-                <Link href="/app/upgrade" className="font-semibold text-accent hover:underline">
-                  Upgrade to Pro
-                </Link>{" "}
-                for unlimited daily mocks and advanced analytics.
-              </p>
+      {showLegacyMockSetup && !subscription?.isPro && (() => {
+        const activeQuota = stagedQuota ?? getLegacyWeeklyMockUsage(userProfile)
+        return (
+          <div className="card p-4 mb-6 border-accent/30 bg-accent/[0.04]">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/[0.12] text-accent">
+                <Lock size={18} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-body font-semibold text-foreground">Free tier limit</h2>
+                <p className="mt-1 text-body-sm text-muted">
+                  Free accounts include up to {activeQuota.limit} mocks per week ({activeQuota.remaining} of{" "}
+                  {activeQuota.limit} left · {activeQuota.resetsLabel}).{" "}
+                  <Link href="/app/upgrade" className="font-semibold text-accent hover:underline">
+                    Upgrade to Pro
+                  </Link>{" "}
+                  for unlimited daily mocks and advanced analytics.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {showLegacyMockSetup && stagedAvailable && (
         <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">

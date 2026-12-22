@@ -11,7 +11,13 @@ import {
   admitAlocJambSitting,
   admitWaecObjectiveSitting,
 } from "../lib/mock-sitting-admission"
-import { FREE_WEEKLY_MOCK_LIMIT, MockWeeklyQuotaStore, getWatWeekWindow } from "../lib/mock-quota"
+import {
+  FREE_WEEKLY_MOCK_LIMIT,
+  MockWeeklyQuotaStore,
+  buildLegacyWeeklyMockProfilePatch,
+  getLegacyWeeklyMockUsage,
+  getWatWeekWindow,
+} from "../lib/mock-quota"
 import { buildFixtureSittingQuestions } from "../lib/mock-sitting-fixtures"
 import { MockSittingEngine } from "../lib/mock-sitting-engine"
 import type { SavedLearnerProfile } from "../lib/mock-subject-matcher"
@@ -195,6 +201,39 @@ describe("WAT weekly mock quota", () => {
 
     // Rollover at Monday 00:00 WAT restores 2 remaining slots.
     assert.equal(quota.getStatus("u1", false, mondayStartMs).remaining, 2)
+  })
+
+  it("enforces 2 free mocks per WAT week on live profile fallback and migrates lastMockExamDate", () => {
+    const sundayLateMs = Date.parse("2026-12-20T22:55:00Z") // 23:55 WAT Sunday
+    const mondayStartMs = Date.parse("2026-12-20T23:00:00Z") // 00:00 WAT Monday
+
+    // Fresh profile starts with 0 used, 2 remaining.
+    const fresh = getLegacyWeeklyMockUsage({}, sundayLateMs)
+    assert.equal(fresh.used, 0)
+    assert.equal(fresh.remaining, 2)
+
+    // Existing profile with a legacy lastMockExamDate inside the current WAT week counts as 1 used (still allows 2nd mock).
+    const legacyOne = getLegacyWeeklyMockUsage(
+      { lastMockExamDate: "2026-12-18T10:00:00Z" },
+      sundayLateMs,
+    )
+    assert.equal(legacyOne.used, 1)
+    assert.equal(legacyOne.remaining, 1)
+
+    // Starting the 2nd mock writes count=2 and blocks a 3rd mock in the same WAT week.
+    const patch2 = buildLegacyWeeklyMockProfilePatch(
+      { lastMockExamDate: "2026-12-18T10:00:00Z" },
+      sundayLateMs,
+    )
+    assert.equal(patch2.mockExamWeekCount, 2)
+    const afterTwo = getLegacyWeeklyMockUsage(patch2, sundayLateMs)
+    assert.equal(afterTwo.used, 2)
+    assert.equal(afterTwo.remaining, 0)
+
+    // Monday 00:00 WAT rollover resets cleanly back to 2 remaining.
+    const nextWeek = getLegacyWeeklyMockUsage(patch2, mondayStartMs)
+    assert.equal(nextWeek.used, 0)
+    assert.equal(nextWeek.remaining, 2)
   })
 })
 

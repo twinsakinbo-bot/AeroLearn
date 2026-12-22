@@ -77,7 +77,7 @@ export default function PracticeProductPage() {
               </Link>
             </div>
             <p className="mt-4 text-caption text-subtle">
-              Basic includes starter practice and 1 timed mock per week. Unlimited mocks are part of Pro.
+              Basic includes starter practice and up to 2 timed mocks per week. Unlimited mocks are part of Pro.
             </p>
           </div>
 

@@ -171,3 +171,70 @@ export class MockWeeklyQuotaStore {
     this.usage.delete(learnerId)
   }
 }
+
+export interface LegacyWeeklyMockUsage {
+  readonly limit: number
+  readonly used: number
+  readonly remaining: number
+  readonly weekKey: string
+  readonly resetsAtIso: string
+  readonly resetsLabel: string
+}
+
+/**
+ * Computes a free learner's current WAT-week mock usage from their `users/{uid}` profile
+ * when running on the live fallback runner (before `0004_mock_sittings.sql` is activated).
+ * Uses `mockExamWeekCount` for the active WAT week, and counts an existing `lastMockExamDate`
+ * inside the active WAT week as 1 used for backward compatibility.
+ */
+export function getLegacyWeeklyMockUsage(
+  profile: Record<string, unknown> | null | undefined,
+  nowMs: number = Date.now(),
+  limit: number = FREE_WEEKLY_MOCK_LIMIT,
+): LegacyWeeklyMockUsage {
+  const window = getWatWeekWindow(nowMs)
+  let used = 0
+
+  if (profile && typeof profile === "object") {
+    if (profile.mockExamWeekKey === window.weekKey) {
+      const rawCount = Number(profile.mockExamWeekCount)
+      if (Number.isFinite(rawCount) && rawCount > 0) {
+        used = Math.floor(rawCount)
+      }
+    } else if (typeof profile.lastMockExamDate === "string" && profile.lastMockExamDate.trim()) {
+      const lastMs = Date.parse(profile.lastMockExamDate)
+      const startMs = Date.parse(window.startsAtIso)
+      const resetMs = Date.parse(window.resetsAtIso)
+      if (Number.isFinite(lastMs) && lastMs >= startMs && lastMs < resetMs) {
+        used = 1
+      }
+    }
+  }
+
+  return {
+    limit,
+    used,
+    remaining: Math.max(0, limit - used),
+    weekKey: window.weekKey,
+    resetsAtIso: window.resetsAtIso,
+    resetsLabel: window.resetsLabel,
+  }
+}
+
+export function buildLegacyWeeklyMockProfilePatch(
+  profile: Record<string, unknown> | null | undefined,
+  nowMs: number = Date.now(),
+  limit: number = FREE_WEEKLY_MOCK_LIMIT,
+): {
+  lastMockExamDate: string
+  mockExamWeekKey: string
+  mockExamWeekCount: number
+} {
+  const current = getLegacyWeeklyMockUsage(profile, nowMs, limit)
+  return {
+    lastMockExamDate: new Date(nowMs).toISOString(),
+    mockExamWeekKey: current.weekKey,
+    mockExamWeekCount: current.used + 1,
+  }
+}
+

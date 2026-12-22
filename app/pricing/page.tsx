@@ -20,7 +20,7 @@ const GROUPS: { heading: string; rows: { feature: string; free: Cell; pro: Cell 
     rows: [
       { feature: "Saved subjects & study track", free: "Your chosen subjects", pro: "All available subjects" },
       { feature: "Practice questions", free: "Starter practice", pro: "Unlimited" },
-      { feature: "Timed mock exams", free: "1 per week", pro: "Unlimited" },
+      { feature: "Timed mock exams", free: "Up to 2 per week", pro: "Unlimited" },
       { feature: "Offline desktop app", free: true, pro: true },
     ],
   },
