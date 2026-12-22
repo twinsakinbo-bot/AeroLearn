@@ -11,40 +11,13 @@ import {
   TrendingUp,
   Lock,
 } from "lucide-react"
+import { DEMO_QUESTIONS, type DemoQuestion } from "@/lib/public-demo-questions"
 import { cn } from "@/lib/utils"
-
-interface DemoQuestion {
-  id: string
-  subject: string
-  question: string
-  options: string[]
-  correct: number
-  explanation: string
-}
-
-const FALLBACK_QUESTIONS: DemoQuestion[] = [
-  {
-    id: "demo-1",
-    subject: "JAMB-style practice · Mathematics",
-    question: "If a polynomial p(x) is divided by (x − a), the remainder is…",
-    options: ["p(a)", "−p(a)", "a", "0"],
-    correct: 0,
-    explanation: "By the Remainder Theorem, dividing p(x) by (x − a) leaves p(a).",
-  },
-  {
-    id: "demo-2",
-    subject: "WAEC-style practice · Chemistry",
-    question: "Which of the following is an inert gas?",
-    options: ["Chlorine", "Nitrogen", "Argon", "Oxygen"],
-    correct: 2,
-    explanation: "Argon is a noble gas — a full outer shell makes it chemically inert.",
-  },
-]
 
 const DEMO_LIMIT = 5
 
 export function EnhancedDemoQuiz() {
-  const [questions, setQuestions] = useState<DemoQuestion[]>(FALLBACK_QUESTIONS)
+  const [questions, setQuestions] = useState<DemoQuestion[]>(DEMO_QUESTIONS)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
   const [answers, setAnswers] = useState<Array<{ correct: boolean }>>([])
@@ -61,7 +34,7 @@ export function EnhancedDemoQuiz() {
       // The sample remains playable if browser storage is blocked.
     }
 
-    // Fetch real questions from API
+    // Load only the intentionally public demo examples.
     fetch("/api/demo-questions")
       .then((res) => res.json())
       .then((data) => {
@@ -71,7 +44,7 @@ export function EnhancedDemoQuiz() {
         setLoading(false)
       })
       .catch(() => {
-        setQuestions(FALLBACK_QUESTIONS)
+        setQuestions(DEMO_QUESTIONS)
         setLoading(false)
       })
   }, [])
