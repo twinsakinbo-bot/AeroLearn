@@ -1,18 +1,21 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { auth, onAuthStateChanged } from "@/lib/auth"
 import { arrayUnion, collection, db, doc, getDoc, getDocs, increment, limit, query, serverTimestamp, setDoc, updateDoc, where } from "@/lib/db"
 import { Award, BookOpen, Calculator, Check, ChevronLeft, ChevronRight, Loader2, Lock, Timer, Trophy, X, XCircle } from "lucide-react"
 import Link from "next/link"
 
+import { MockSubjectPicker } from "@/components/mock-exams/MockSubjectPicker"
 import { LibraryPendingNotice } from "@/components/ui/availability"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { CalculatorPanel } from "@/components/calculator/calculator-panel"
 import { SUBJECTS } from "@/lib/constants"
+import type { MockExamBoard } from "@/lib/mock-subject-catalog"
+import type { BoardAvailabilityMatch, MockEligibility } from "@/lib/mock-subject-matcher"
 import {
   correctLetterOf,
   scoreAnswers,
@@ -133,9 +136,59 @@ export default function MockExamsPage() {
    * the bank has rows, which a hardcoded notice would not.
    */
   const [bankEmpty, setBankEmpty] = useState<boolean | null>(null)
+  const [availability, setAvailability] = useState<{
+    eligibility: MockEligibility
+    activeBoard: MockExamBoard | null
+    match: BoardAvailabilityMatch | null
+    savedSubjects: readonly string[]
+  } | null>(null)
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null)
   const submitRef = useRef<(timeExpired?: boolean) => void>(() => {})
   const submittedRef = useRef(false)
   const resultIdRef = useRef("")
+
+  const checkAvailability = useCallback(async (board?: MockExamBoard) => {
+    const currentUser = auth.currentUser
+    if (!currentUser) return
+    setAvailabilityLoading(true)
+    setAvailabilityError(null)
+    try {
+      const token = await currentUser.getIdToken()
+      const response = await fetch("/api/mock-exams/availability", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+        body: JSON.stringify(board ? { board } : {}),
+      })
+      const json = (await response.json().catch(() => null)) as
+        | {
+            eligibility?: MockEligibility
+            activeBoard?: MockExamBoard | null
+            match?: BoardAvailabilityMatch | null
+            savedSubjects?: readonly string[]
+            error?: string
+          }
+        | null
+      if (!response.ok || !json?.eligibility) {
+        setAvailabilityError(json?.error || "Could not check subject availability right now.")
+        return
+      }
+      setAvailability({
+        eligibility: json.eligibility,
+        activeBoard: json.activeBoard ?? null,
+        match: json.match ?? null,
+        savedSubjects: Array.isArray(json.savedSubjects) ? json.savedSubjects : [],
+      })
+    } catch {
+      setAvailabilityError("Network error checking subject availability.")
+    } finally {
+      setAvailabilityLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -153,6 +206,7 @@ export default function MockExamsPage() {
         /* One row is all we need to know whether a mock is possible at all. */
         const probe = await getDocs(query(collection(db, "practiceQuestions"), limit(1)))
         setBankEmpty(probe.empty)
+        void checkAvailability()
       } catch (error) {
         console.error("Failed to load your data:", error)
         setBanner({ tone: "error", text: "We could not load your account. Reload the page." })
@@ -161,7 +215,7 @@ export default function MockExamsPage() {
       }
     })
     return () => unsubscribe()
-  }, [router])
+  }, [router, checkAvailability])
 
   /* Timer always calls the latest submit function. */
   useEffect(() => {
@@ -638,7 +692,32 @@ export default function MockExamsPage() {
         </div>
       )}
 
+      <div className="mb-8">
+        <MockSubjectPicker
+          eligibility={availability?.eligibility ?? null}
+          activeBoard={availability?.activeBoard ?? null}
+          onBoardChange={(board) => void checkAvailability(board)}
+          match={availability?.match ?? null}
+          savedSubjects={
+            availability?.savedSubjects ??
+            (Array.isArray(userProfile?.subjects) ? userProfile.subjects : [])
+          }
+          loading={availabilityLoading}
+          requestError={availabilityError}
+          onRetry={() => void checkAvailability(availability?.activeBoard ?? undefined)}
+          weeklyAllowance={{
+            remaining: 2,
+            limit: 2,
+            isPro: Boolean(subscription?.isPro),
+            isSimulated: true,
+          }}
+        />
+      </div>
+
       <div className="card p-5 sm:p-6">
+        <p className="mb-4 text-caption font-bold uppercase tracking-wide text-subtle">
+          Legacy practice-bank mock setup (unchanged)
+        </p>
         <div className="sm:max-w-xs">
           <label htmlFor="examType" className="field-label">
             Exam type
