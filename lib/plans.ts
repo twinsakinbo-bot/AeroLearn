@@ -209,11 +209,13 @@ export function planName(id: unknown): string {
 /** Plans the upgrade page offers, in the order they should be shown. */
 export const PURCHASABLE_PLANS = PLANS.filter((plan) => plan.purchasable)
 
+import { effectiveExpectedAmount } from "./holiday-promo"
+
 /**
  * Human-readable price for a claimed transfer, used by the verification queue to
  * flag a receipt that does not match the plan. Compared loosely — students
  * sometimes send a little more, and bank narratives are noisy.
  */
 export function expectedAmount(id: unknown): number | null {
-  return planById(id)?.amount ?? null
+  return effectiveExpectedAmount(planById(id))
 }

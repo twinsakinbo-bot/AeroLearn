@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto"
 import { NextResponse } from "next/server"
 
 import { CLASS_LEVELS, DEPARTMENTS, EXAM_TYPES, SUBJECTS } from "@/lib/constants"
+import { getAdminDb } from "@/lib/db-admin"
+import { canonicalizeEmail, isDisposableEmailDomain } from "@/lib/email-canonical"
 import { getSavedSubjectLimit } from "@/lib/learner-profile"
 import { MOCK_EXAM_BOARDS, type MockExamBoard } from "@/lib/mock-subject-catalog"
 import { firstUnmetPasswordRule } from "@/lib/password-rules"
@@ -10,6 +13,11 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin"
 import { siteUrl } from "@/lib/site"
 import { sendVerificationEmail } from "@/lib/verification-email"
 import { signupFailure } from "@/lib/signup-errors"
+
+function canonicalEmailLockId(email: string): string {
+  const hash = createHash("sha256").update(canonicalizeEmail(email)).digest("hex").slice(0, 40)
+  return `email-acct-${hash}`
+}
 
 export async function POST(request: Request) {
   const limited = await enforceSharedRateLimit("email-signup-ip", clientIp(request), { max: 5, windowMs: 15 * 60_000 })
@@ -24,7 +32,14 @@ export async function POST(request: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return NextResponse.json({ error: "Enter a valid email address you can open.", field: "email" }, { status: 400 })
   }
-  const emailLimited = await enforceSharedRateLimit("email-signup-address", email, { max: 3, windowMs: 15 * 60_000 })
+  if (isDisposableEmailDomain(email)) {
+    return NextResponse.json(
+      { error: "Use a permanent personal email address. Temporary or disposable emails are not allowed.", field: "email" },
+      { status: 400 },
+    )
+  }
+  const canonical = canonicalizeEmail(email)
+  const emailLimited = await enforceSharedRateLimit("email-signup-address", canonical, { max: 3, windowMs: 15 * 60_000 })
   if (emailLimited) return emailLimited
   if (!fullName) return NextResponse.json({ error: "Enter your name.", field: "name" }, { status: 400 })
   const unmet = firstUnmetPasswordRule(password)
@@ -77,6 +92,40 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Email service is unavailable. Try again later." }, { status: 503 })
   }
 
+  // Enforce strict one-canonical-email-per-account (blocks dot/+alias duplicates like a.b+2@gmail.com).
+  const db = getAdminDb()
+  const lockRef = db.collection("settings").doc(canonicalEmailLockId(canonical))
+  try {
+    const existingLock = await lockRef.get()
+    if (existingLock.exists) {
+      const existingUid = String(existingLock.data()?.uid ?? "")
+      if (existingUid) {
+        const { data: authCheck } = await getSupabaseAdmin().auth.admin.getUserById(existingUid)
+        if (authCheck?.user) {
+          return NextResponse.json(
+            { error: "An account already uses this email. Sign in instead, or reset your password.", field: "email" },
+            { status: 409 },
+          )
+        }
+      }
+    }
+    // Also check existing user profiles for legacy accounts created before canonical locks existed.
+    const existingUsers = await db.collection("users").get()
+    const duplicate = existingUsers.docs.find((row) => {
+      const rowEmail = typeof row.data()?.email === "string" ? row.data()!.email : ""
+      return rowEmail && canonicalizeEmail(rowEmail) === canonical
+    })
+    if (duplicate) {
+      await lockRef.set({ uid: duplicate.id, updatedAt: new Date() }, { merge: true }).catch(() => {})
+      return NextResponse.json(
+        { error: "An account already uses this email. Sign in instead, or reset your password.", field: "email" },
+        { status: 409 },
+      )
+    }
+  } catch (lockError) {
+    console.warn("Canonical email pre-check warning:", lockError)
+  }
+
   try {
     // generateLink creates the unconfirmed account and its one-time signup token
     // without dispatching Supabase's default email. Resend sends the sole message.
@@ -103,6 +152,10 @@ export async function POST(request: Request) {
       }
       console.error("Signup link generation failed:", error)
       return NextResponse.json({ error: "Could not create your account. Please try again." }, { status: 500 })
+    }
+
+    if (data.user?.id) {
+      await lockRef.set({ uid: data.user.id, createdAt: new Date() }, { merge: true }).catch(() => {})
     }
 
     const link = siteUrl(`/auth/action?mode=verifyEmail&kind=email&oobCode=${encodeURIComponent(data.properties.hashed_token)}`)

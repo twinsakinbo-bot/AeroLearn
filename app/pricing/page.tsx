@@ -1,16 +1,23 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Check, Minus, ShieldCheck, Zap } from "lucide-react"
+import { Gift, Check, Minus, ShieldCheck, Zap } from "lucide-react"
 
 import { MarketingShell } from "@/components/marketing/marketing-shell"
 import { Section, SectionHeading } from "@/components/ui/section"
+import {
+  HOLIDAY_PROMO_END_LABEL,
+  HOLIDAY_PROMO_NAME,
+  isHolidayPromoActive,
+} from "@/lib/holiday-promo"
 
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "AeroLearn is free to start. Pro is ₦2,500 a month for expanded subject access, unlimited practice, timed mock exams, and study tools.",
+    "AeroLearn is free to start. Pro is ₦2,500 a month (₦2,000 during our Holiday Study Promo) for expanded subject access, unlimited practice, timed mock exams, and study tools.",
   alternates: { canonical: "/pricing" },
 }
+
+export const revalidate = 3600
 
 type Cell = string | boolean
 
@@ -84,6 +91,7 @@ function CellValue({ value, emphasis }: { value: Cell; emphasis?: boolean }) {
 }
 
 export default function PricingPage() {
+  const promoActive = isHolidayPromoActive()
   return (
     <MarketingShell>
       <Section size="lg">
@@ -93,7 +101,29 @@ export default function PricingPage() {
           lede="One plan, one price, no per-subject add-ons. Less than a single printed textbook per month."
         />
 
-        <div className="mt-14 overflow-hidden rounded-xl border border-hairline bg-surface shadow-sm">
+        {promoActive && (
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent/30 bg-accent/[0.06] px-5 py-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                <Gift className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-body-sm font-bold text-foreground">
+                  {HOLIDAY_PROMO_NAME} — 20% off all Pro plans + 1-month free Pro trial
+                </p>
+                <p className="mt-0.5 text-caption text-muted">
+                  Save 20% on every Pro plan (Monthly from ₦2,000 instead of ₦2,500) through{" "}
+                  {HOLIDAY_PROMO_END_LABEL}. Eligible new students can also activate a 1-month free Pro trial inside the app (limited availability, one per student).
+                </p>
+              </div>
+            </div>
+            <Link href="/auth/signup" className="btn-primary btn-sm shrink-0">
+              Claim Holiday Offer
+            </Link>
+          </div>
+        )}
+
+        <div className="mt-10 overflow-hidden rounded-xl border border-hairline bg-surface shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[42rem] border-collapse text-left">
               <caption className="sr-only">Comparison of the Basic and Pro plans</caption>
@@ -110,14 +140,23 @@ export default function PricingPage() {
                     </Link>
                   </th>
                   <th scope="col" className="w-56 p-6 text-center align-bottom">
-                    <span className="badge-accent mb-2">Recommended</span>
+                    <span className="badge-accent mb-2">
+                      {promoActive ? "Holiday Promo · 20% off" : "Recommended"}
+                    </span>
                     <span className="block text-h4 text-foreground">Pro</span>
                     <span className="mt-1 block text-h3 font-bold text-foreground">
-                      ₦2,500
+                      {promoActive ? (
+                        <>
+                          <span className="mr-1.5 text-body font-medium text-muted line-through">₦2,500</span>
+                          ₦2,000
+                        </>
+                      ) : (
+                        "₦2,500"
+                      )}
                       <span className="text-body-sm font-medium text-muted">/mo</span>
                     </span>
                     <Link href="/auth/signup" className="btn-primary btn-sm btn-block mt-4">
-                      Upgrade to Pro
+                      {promoActive ? "Start Holiday Promo" : "Upgrade to Pro"}
                     </Link>
                   </th>
                 </tr>

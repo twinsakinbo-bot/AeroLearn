@@ -12,6 +12,7 @@ import {
   Check,
   ClipboardCheck,
   Copy,
+  Gift,
   GraduationCap,
   Loader2,
   ShieldCheck,
@@ -21,35 +22,55 @@ import {
 
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
+import {
+  getEffectivePlanPricing,
+  HOLIDAY_PROMO_END_LABEL,
+  HOLIDAY_PROMO_NAME,
+  isHolidayPromoActive,
+} from "@/lib/holiday-promo"
 import { cn } from "@/lib/utils"
 import { planById, PURCHASABLE_PLANS, type Plan } from "@/lib/plans"
 import { isProUser } from "@/lib/subscription"
 
 /**
- * Plan picker, manual bank-transfer checkout, and prepaid-code redemption.
- *
- * The plan cards used to be a second copy of the price list, written out here in
- * full, with three of the eight plans present and five absent. That is a revenue
- * bug before it is a maintenance one: JAMB Sprint, WAEC Final Lap, Both Exams,
- * One Term and Full Year were sellable in the sense that `lib/plans.ts` describes
- * them and the admin can mint codes for them, but nobody could actually buy them
- * from the site, and the terms quoted on the marketing pages did not match what
- * the checkout charged.
- *
- * It now renders straight from `PURCHASABLE_PLANS`. Prices, features and durations
- * exist in exactly one place, so a plan added to that file appears here, is
- * accepted by `isProUser`, and can be approved in the queue without a second edit.
- *
- * Receipt submission leaves an existing paid plan alone. A server route grants
- * a one-time 24-hour Trust Pass to a free account after the receipt is saved.
- *
- * The code panel is the faster of the two money paths and the one that needs no
- * human. A reseller, school or sponsor collects the transfer and hands over a
- * code; redemption is atomic in SQL and switches access on immediately, which is
- * why it sits above the transfer instructions rather than hidden in settings.
+ * Plan picker, manual bank-transfer checkout, prepaid-code redemption, and
+ * Holiday Study Promo 1-month Pro trial activation.
  */
 
 const MAX_BYTES = 5 * 1024 * 1024
+const DEVICE_STORAGE_KEY = "aerolearn_device_id_v1"
+
+/** Privacy-safe deterministic device fingerprint to deter multi-account trial farming. */
+async function getClientDeviceId(): Promise<string> {
+  let stored = ""
+  try {
+    stored = window.localStorage.getItem(DEVICE_STORAGE_KEY) || ""
+    if (!stored) {
+      stored = crypto.randomUUID().replace(/-/g, "")
+      window.localStorage.setItem(DEVICE_STORAGE_KEY, stored)
+    }
+  } catch {
+    stored = ""
+  }
+  const traits = [
+    navigator.language || "",
+    String(navigator.hardwareConcurrency || ""),
+    String(screen?.width || ""),
+    String(screen?.height || ""),
+    String(screen?.colorDepth || ""),
+    Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+    stored,
+  ].join("|")
+  if (typeof crypto !== "undefined" && crypto.subtle) {
+    const bytes = new TextEncoder().encode(traits)
+    const digest = await crypto.subtle.digest("SHA-256", bytes)
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 48)
+  }
+  return (stored || "fallbackdeviceid123456").slice(0, 48)
+}
 
 /** Account the site owner receives transfers into. Kept here, shown in step 2. */
 const BANK = [
@@ -87,10 +108,11 @@ function Step({
   )
 }
 
-/** Per-day cost, so a ₦15,000 year reads against a ₦2,500 month honestly. */
+/** Per-day cost, reflecting active Holiday Promo pricing. */
 function perDay(plan: Plan): string | null {
   if (!plan.days) return null
-  return `≈ ₦${(plan.amount / plan.days).toFixed(0)} a day`
+  const pricing = getEffectivePlanPricing(plan)
+  return `≈ ₦${(pricing.amount / plan.days).toFixed(0)} a day`
 }
 
 function PlanCard({
@@ -102,6 +124,7 @@ function PlanCard({
   active: boolean
   onSelect: (id: string) => void
 }) {
+  const pricing = getEffectivePlanPricing(candidate)
   return (
     <li>
       <button
@@ -113,8 +136,13 @@ function PlanCard({
           active ? "border-accent ring-2 ring-accent/25" : "border-hairline hover:border-accent/30",
         )}
       >
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-1.5">
           <span className="text-body-sm font-semibold text-foreground">{candidate.name}</span>
+          {pricing.isPromo && (
+            <span className="badge bg-success/10 text-success">
+              -{pricing.discountPercent}%
+            </span>
+          )}
           {candidate.recommended && (
             <span className="badge bg-accent/10 text-accent">
               <Sparkles size={11} aria-hidden="true" />
@@ -130,8 +158,13 @@ function PlanCard({
           {active && <Check size={15} className="ml-auto shrink-0 text-accent" aria-hidden="true" />}
         </span>
 
-        <span className="mt-2 flex items-baseline gap-1.5">
-          <span className="text-h3 font-bold tabular-nums text-foreground">{candidate.price}</span>
+        <span className="mt-2 flex flex-wrap items-baseline gap-1.5">
+          {pricing.isPromo && (
+            <span className="text-body-sm font-medium tabular-nums text-subtle line-through">
+              {pricing.regularPrice}
+            </span>
+          )}
+          <span className="text-h3 font-bold tabular-nums text-foreground">{pricing.price}</span>
           <span className="text-caption text-subtle">
             {candidate.days === null ? "once" : `/ ${candidate.cadence}`}
           </span>
@@ -169,6 +202,12 @@ export default function UpgradePage() {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState("")
 
+  // Holiday 1-month free Pro trial (silently capped server-side; never exposes any seat count).
+  const [trialEligible, setTrialEligible] = useState(false)
+  const [claimingTrial, setClaimingTrial] = useState(false)
+  const [trialError, setTrialError] = useState("")
+  const [trialGranted, setTrialGranted] = useState<{ expiresAt: string } | null>(null)
+
   // Prepaid code: the path that grants access without waiting on a human.
   const [code, setCode] = useState("")
   const [redeeming, setRedeeming] = useState(false)
@@ -192,7 +231,20 @@ export default function UpgradePage() {
   useEffect(() => {
     if (!user) return
     let live = true
-    const recoverPendingPass = async () => {
+    const loadAccountExtras = async () => {
+      try {
+        const idToken = await user.getIdToken()
+        const trialRes = await fetch("/api/subscription/holiday-trial", {
+          headers: { Authorization: `Bearer ${idToken}` },
+          cache: "no-store",
+        })
+        if (live && trialRes.ok) {
+          const trialData = await trialRes.json().catch(() => null)
+          setTrialEligible(Boolean(trialData?.available && trialData?.eligible))
+        }
+      } catch {
+        // Keep trial offer hidden if status check fails.
+      }
       try {
         const snap = await getDoc(doc(db, "users", user.uid))
         if (!live || !snap.exists() || !snap.data().pendingPlan || isProUser(snap.data())) return
@@ -209,9 +261,44 @@ export default function UpgradePage() {
         console.error("Could not recover a pending Trust Pass:", cause)
       }
     }
-    void recoverPendingPass()
+    void loadAccountExtras()
     return () => { live = false }
   }, [user])
+
+  const claimHolidayTrial = useCallback(async () => {
+    if (!user || claimingTrial) return
+    setClaimingTrial(true)
+    setTrialError("")
+    try {
+      const [idToken, deviceId] = await Promise.all([user.getIdToken(), getClientDeviceId()])
+      const res = await fetch("/api/subscription/holiday-trial", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ deviceId }),
+      })
+      const payload = await res.json().catch(() => null)
+      if (!res.ok) {
+        if (res.status === 410 || res.status === 409) setTrialEligible(false)
+        throw new Error(payload?.error || "Could not activate the free trial right now.")
+      }
+      const expires = payload?.expiresAt ? new Date(payload.expiresAt) : null
+      setTrialEligible(false)
+      setTrialGranted({
+        expiresAt: expires
+          ? expires.toLocaleDateString("en-NG", { dateStyle: "medium" })
+          : "30 days from today",
+      })
+    } catch (cause) {
+      setTrialError(
+        cause instanceof Error ? cause.message : "Could not activate the free trial right now.",
+      )
+    } finally {
+      setClaimingTrial(false)
+    }
+  }, [user, claimingTrial])
 
   const { evergreen, seasonal } = useMemo(() => {
     const regular: Plan[] = []
@@ -223,6 +310,8 @@ export default function UpgradePage() {
   }, [])
 
   const plan = planById(planId)
+  const planPricing = plan ? getEffectivePlanPricing(plan) : null
+  const promoActive = isHolidayPromoActive()
 
   const chooseFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0]
@@ -318,8 +407,8 @@ export default function UpgradePage() {
         userName: user.displayName ?? "",
         planId: plan.id,
         planName: plan.name,
-        amount: plan.price,
-        expectedAmount: plan.amount,
+        amount: planPricing?.price ?? plan.price,
+        expectedAmount: planPricing?.amount ?? plan.amount,
         planDays: plan.days,
         receiptUrl,
         receiptPath: path,
@@ -374,6 +463,28 @@ export default function UpgradePage() {
 
   if (checking) {
     return <LoadingState full text="Loading your account…" />
+  }
+
+  if (trialGranted) {
+    return (
+      <div className="animate-fade-in mx-auto max-w-lg py-8 text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10 text-success">
+          <Gift size={26} aria-hidden="true" />
+        </span>
+        <h1 className="mt-5 text-h2 font-bold text-foreground">1-Month Free Pro Activated</h1>
+        <p className="mt-3 text-body text-muted">
+          Your free month of <span className="font-semibold text-foreground">AeroLearn Pro</span> is
+          live on your account now and runs until{" "}
+          <span className="font-semibold text-foreground">{trialGranted.expiresAt}</span>. Nothing
+          renews automatically when it ends.
+        </p>
+        <div className="mt-7 flex flex-wrap justify-center gap-2">
+          <a href="/app" className="btn-primary btn-sm">
+            Start studying with Pro
+          </a>
+        </div>
+      </div>
+    )
   }
 
   if (redeemed) {
@@ -452,6 +563,56 @@ export default function UpgradePage() {
       />
 
       <div className="space-y-4">
+        {promoActive && (
+          <section className="card border-success/30 bg-success/[0.05] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
+                  <Gift size={20} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-caption font-bold uppercase tracking-wide text-success">
+                    {HOLIDAY_PROMO_NAME} · Ends {HOLIDAY_PROMO_END_LABEL}
+                  </p>
+                  <h2 className="mt-0.5 text-h4 font-bold text-foreground">
+                    Save 20% on every Pro plan{trialEligible ? " — or try 1 month free" : ""}
+                  </h2>
+                  <p className="mt-1 text-caption text-muted">
+                    {trialEligible
+                      ? "Activate 30 days of full Pro access (unlimited timed mocks, AI tutor, and all subjects) at no cost. No card needed, no auto-renewal, one per student."
+                      : "Holiday discounts are already applied to every plan below. No card required and nothing renews automatically."}
+                  </p>
+                </div>
+              </div>
+              {trialEligible && (
+                <button
+                  type="button"
+                  disabled={claimingTrial}
+                  onClick={() => void claimHolidayTrial()}
+                  className="btn-primary min-h-[44px] w-full shrink-0 sm:w-auto"
+                >
+                  {claimingTrial ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      Activating…
+                    </>
+                  ) : (
+                    <>
+                      <Gift size={16} aria-hidden="true" />
+                      Start 1-Month Free Pro
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+            {trialError && (
+              <p role="alert" className="field-error mt-3">
+                {trialError}
+              </p>
+            )}
+          </section>
+        )}
+
         {recoveredPass && (
           <p role="status" className="card border-success/30 p-4 text-body-sm text-success">
             Your pending receipt now has a 24-hour Trust Pass. <a href="/app" className="font-semibold underline">Open your dashboard</a> to refresh your access.
@@ -558,8 +719,8 @@ export default function UpgradePage() {
           n={2}
           title="Make the transfer"
           hint={
-            plan
-              ? `Send exactly ${plan.price} — the amount is how the transfer is matched to your account.`
+            plan && planPricing
+              ? `Send exactly ${planPricing.price} — the amount is how the transfer is matched to your account.`
               : "Pick a plan above to see the amount to send."
           }
         >
@@ -596,10 +757,12 @@ export default function UpgradePage() {
                 </dd>
               </div>
             ))}
-            {plan && (
+            {plan && planPricing && (
               <div className="flex items-center justify-between gap-3 bg-accent/[0.06] px-4 py-3">
-                <dt className="text-caption font-semibold text-accent">Amount to send</dt>
-                <dd className="text-body-sm font-bold tabular-nums text-accent">{plan.price}</dd>
+                <dt className="text-caption font-semibold text-accent">
+                  Amount to send{planPricing.isPromo ? " (Holiday Promo)" : ""}
+                </dt>
+                <dd className="text-body-sm font-bold tabular-nums text-accent">{planPricing.price}</dd>
               </div>
             )}
           </dl>
