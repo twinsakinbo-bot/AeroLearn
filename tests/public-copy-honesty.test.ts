@@ -21,12 +21,14 @@ const BANNED_CLAIMS = [
   "Join thousands of students",
   "Written by teachers",
   "Access to 2 subjects",
-  'free: "1 per week"',
+  "Up to 2 per week",
+  "Up to 2 timed mocks per week",
+  "up to 2 timed mocks per week",
   "thousands more!",
 ]
 
 describe("public marketing copy honesty", () => {
-  it("contains no unsupported volume, fake user counts, or stale 2-subject/1-mock claims", () => {
+  it("contains no unsupported volume, fake user counts, or unshipped 2-mock claims", () => {
     for (const relPath of MARKETING_FILES) {
       const content = readFileSync(resolve(ROOT, relPath), "utf8")
       for (const banned of BANNED_CLAIMS) {
@@ -39,9 +41,9 @@ describe("public marketing copy honesty", () => {
     }
   })
 
-  it("keeps pricing aligned to Up to 2 per week and ₦2,500", () => {
+  it("keeps pricing aligned to 1 per week and ₦2,500", () => {
     const pricing = readFileSync(resolve(ROOT, "app/pricing/page.tsx"), "utf8")
-    assert.ok(pricing.includes("Up to 2 per week"), "pricing page should state Up to 2 per week")
+    assert.ok(pricing.includes('free: "1 per week"'), "pricing page should state 1 per week until 2/week is live")
     assert.ok(pricing.includes("₦2,500"), "pricing page should preserve ₦2,500 Pro price")
     assert.ok(pricing.includes("Your chosen subjects"), "pricing page should align free subject row")
   })

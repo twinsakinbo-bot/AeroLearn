@@ -313,7 +313,7 @@ export default function LandingPage() {
               </span>
             </p>
             <ul className="mt-8 flex-1 space-y-3.5">
-              {["Save your class or exam subjects", "Up to 2 timed mocks per week", "Topic practice and progress tracking"].map(
+              {["Save your class or exam subjects", "1 timed mock per week", "Topic practice and progress tracking"].map(
                 (item) => (
                   <li key={item} className="flex items-start gap-3 text-body-sm text-muted">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
