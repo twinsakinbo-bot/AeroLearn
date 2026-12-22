@@ -316,7 +316,7 @@ export default function OperatorSetup({
           <input
             className="input-premium w-full"
             name="alias"
-            pattern="[A-Za-z0-9_-]{2,40}"
+            pattern="[A-Za-z0-9_\-]{2,40}"
             required
             maxLength={40}
           />

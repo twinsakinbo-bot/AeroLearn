@@ -216,7 +216,7 @@ export default function AssignedActivities() {
               </button>
             </article>
           ))}
-          <div className="flex gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               className="btn-secondary"
               disabled={offset === 0}
