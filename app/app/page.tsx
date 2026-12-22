@@ -25,6 +25,7 @@ import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { ProgressBar } from "@/components/ui/progress-bar"
 import { SubjectIcon } from "@/components/ui/subject-icon"
+import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
 import { cn } from "@/lib/utils"
 
 /**
@@ -113,17 +114,20 @@ export default function DashboardPage() {
         if (!snap.exists()) return
         const data = snap.data()
         setProfile(data)
+        const normalized = normalizeLearnerProfile(data)
+        const flags = getLearnerJourneyFlags(normalized)
 
-        const classLevel: string = data.classLevel || "SS3"
-        const subjects: string[] = Array.isArray(data.subjects) ? data.subjects : []
+        const classLevel: string = normalized.classLevel || "SS 3"
+        const subjects: string[] = [...normalized.subjects]
         const completed: string[] = data.completedLessons || []
 
-        try {
-          /* One equality filter, so no composite index. Everything else —
-             grouping by subject, ordering by chapter — happens here. */
-          const lessonSnap = await getDocs(
-            query(collection(db, "lessons"), where("classLevel", "==", classLevel)),
-          )
+        if (!flags.isExamOnlyTrack) {
+          try {
+            /* One equality filter, so no composite index. Everything else —
+               grouping by subject, ordering by chapter — happens here. */
+            const lessonSnap = await getDocs(
+              query(collection(db, "lessons"), where("classLevel", "==", classLevel)),
+            )
 
           const bySubject: Record<string, LessonRow[]> = {}
           lessonSnap.docs.forEach((entry) => {
@@ -154,8 +158,9 @@ export default function DashboardPage() {
           setSubjectProgress(progress)
           setTotalLessons(count)
           setNextLesson(upNext)
-        } catch (error) {
-          console.error("Failed to load the curriculum:", error)
+          } catch (error) {
+            console.error("Failed to load the curriculum:", error)
+          }
         }
       } catch (error) {
         console.error("Failed to load your profile:", error)
@@ -202,8 +207,10 @@ export default function DashboardPage() {
   if (loading) return <LoadingState full text="Loading your dashboard…" />
 
   const name = profile?.displayName?.split(" ")[0] || "Student"
-  const classLevel: string = profile?.classLevel || "SS3"
-  const subjects: string[] = Array.from(new Set([...(Array.isArray(profile?.subjects) ? profile.subjects as string[] : []), ...publishedSubjects]))
+  const normalized = normalizeLearnerProfile(profile)
+  const journeyFlags = getLearnerJourneyFlags(normalized)
+  const classLevel: string = normalized.classLevel || "SS 3"
+  const subjects: string[] = Array.from(new Set([...normalized.subjects, ...publishedSubjects]))
   const xp: number = profile?.xp ?? 0
   const completedCount: number = profile?.completedLessons?.length ?? 0
 
@@ -213,12 +220,24 @@ export default function DashboardPage() {
   const xpClaimable = xp >= xpTarget
   const lessonsClaimable = completedCount >= lessonsTarget
 
+  const dashboardEyebrow = journeyFlags.isExamOnlyTrack
+    ? `${journeyFlags.eligibleMockBoards.join(" & ")} exam prep`
+    : normalized.learningMode === "self_learning"
+      ? "Self-paced learner"
+      : normalized.schoolName
+        ? `${classLevel} · ${normalized.schoolName}`
+        : `${classLevel} student`
+
   return (
     <div className="animate-fade-in space-y-8">
       <PageHeader
-        eyebrow={profile?.schoolName ? `${classLevel} · ${profile.schoolName}` : `${classLevel} student`}
+        eyebrow={dashboardEyebrow}
         title={`${greeting}, ${name}.`}
-        subtitle="Pick up a lesson or choose how you want to study."
+        subtitle={
+          journeyFlags.isExamOnlyTrack
+            ? "Focus on your exam subjects and check which ones are ready for timed mocks."
+            : "Pick up a lesson or choose how you want to study."
+        }
       />
 
       {banner && (
@@ -235,6 +254,18 @@ export default function DashboardPage() {
         </p>
       )}
 
+      {journeyFlags.isJss3JuniorTrack && normalized.juniorExitPrep && (
+        <div
+          role="status"
+          className="rounded-xl border border-brand/25 bg-brand/[0.05] px-5 py-4 text-body-sm text-foreground"
+        >
+          <p className="font-bold">BECE / Junior WAEC prep</p>
+          <p className="mt-1 text-muted">
+            Keep revising with your JSS 3 class lessons and topic practice. Junior exit mock exams are not ready yet, so senior WAEC, NECO, and JAMB mocks stay hidden.
+          </p>
+        </div>
+      )}
+
       {subjects.length === 0 ? (
         <EmptyState
           icon={BookOpen}
@@ -243,6 +274,32 @@ export default function DashboardPage() {
           actionText="Choose subjects"
           actionHref="/app/settings"
         />
+      ) : journeyFlags.isExamOnlyTrack ? (
+        <section className="rounded-xl border border-hairline bg-surface p-6 sm:p-8">
+          <p className="eyebrow">Exam track</p>
+          <h2 className="mt-2 max-w-2xl text-h2 text-foreground">
+            Ready for {journeyFlags.eligibleMockBoards.join(" & ")} practice
+          </h2>
+          <p className="mt-2 text-body text-muted">
+            Your saved subjects stay together here — no unrelated school class feed.
+          </p>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {normalized.subjects.map((subject) => (
+              <li key={subject} className="badge-neutral">
+                {subject}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/app/mock-exams" className="btn-primary min-h-[44px]">
+              Check mock subjects
+              <ChevronRight size={16} aria-hidden="true" />
+            </Link>
+            <Link href="/app/practice" className="btn-secondary min-h-[44px]">
+              Practice questions
+            </Link>
+          </div>
+        </section>
       ) : (
         <section className="rounded-xl border border-hairline bg-surface p-6 sm:p-8">
           <p className="eyebrow">

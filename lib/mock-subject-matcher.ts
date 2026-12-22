@@ -12,6 +12,8 @@ export interface SavedLearnerProfile {
   readonly classLevel: string | null
   readonly examType: "JAMB" | "WAEC" | "NECO" | "Other" | null
   readonly examBoards?: readonly MockExamBoard[]
+  readonly hasExplicitExamBoards?: boolean
+  readonly juniorExitPrep?: boolean
   readonly subjects: readonly string[]
   readonly subjectsByBoard?: Partial<Record<MockExamBoard, readonly string[]>>
 }
@@ -24,7 +26,7 @@ export type MockEligibility =
     }
   | {
       eligible: false
-      reason: "class_not_eligible" | "jss3_bece_pending" | "no_supported_exam_board"
+      reason: "class_not_eligible" | "jss3_bece_pending" | "ss3_no_exams_selected" | "no_supported_exam_board"
       eligibleBoards: readonly []
       title: string
       detail: string
@@ -140,6 +142,16 @@ export function resolveMockEligibility(profile: SavedLearnerProfile): MockEligib
       }
     }
     if (normalizedClass === "SS3") {
+      if (profile.hasExplicitExamBoards && explicitBoards.length === 0) {
+        return {
+          eligible: false,
+          reason: "ss3_no_exams_selected",
+          eligibleBoards: [],
+          title: "No exam board selected yet",
+          detail:
+            "You are set to SS 3 class lessons only. Add WAEC or NECO in Settings whenever you want to check mock subjects.",
+        }
+      }
       const boards = explicitBoards.length > 0 ? explicitBoards : (["WAEC", "NECO"] as const)
       return {
         eligible: true,

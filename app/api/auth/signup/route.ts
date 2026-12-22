@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server"
 
 import { CLASS_LEVELS, DEPARTMENTS, EXAM_TYPES, SUBJECTS } from "@/lib/constants"
+import { getSavedSubjectLimit } from "@/lib/learner-profile"
+import { MOCK_EXAM_BOARDS, type MockExamBoard } from "@/lib/mock-subject-catalog"
 import { firstUnmetPasswordRule } from "@/lib/password-rules"
 import { clientIp } from "@/lib/rate-limit"
 import { enforceSharedRateLimit } from "@/lib/shared-rate-limit"
-import { getSubjectLimit } from "@/lib/subscription"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
 import { siteUrl } from "@/lib/site"
 import { sendVerificationEmail } from "@/lib/verification-email"
@@ -32,17 +33,44 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Pick at least one subject.", field: "setup" }, { status: 400 })
   }
   const mode = ["school", "exam", "self_learning"].includes(rawSetup.learningMode) ? rawSetup.learningMode : null
-  const subjects = rawSetup.subjects.filter((item: unknown) => typeof item === "string" && SUBJECTS.includes(item as typeof SUBJECTS[number]))
-  if (!mode || !subjects.length || subjects.length > getSubjectLimit(null)) {
+  const classLevel = CLASS_LEVELS.find((level) => level === rawSetup.classLevel) ?? ""
+  const examType = EXAM_TYPES.find((item) => item === rawSetup.examType) ?? ""
+  const rawBoards: MockExamBoard[] = Array.isArray(rawSetup.examBoards)
+    ? Array.from(
+        new Set<MockExamBoard>(
+          rawSetup.examBoards.filter(
+            (item: unknown): item is MockExamBoard =>
+              typeof item === "string" && (MOCK_EXAM_BOARDS as readonly string[]).includes(item),
+          ),
+        ),
+      )
+    : []
+  const examBoards: MockExamBoard[] =
+    mode === "exam"
+      ? examType === "Other"
+        ? []
+        : rawBoards.length > 0
+          ? rawBoards
+          : (MOCK_EXAM_BOARDS as readonly string[]).includes(examType)
+            ? [examType as MockExamBoard]
+            : []
+      : mode === "school" && classLevel === "SS 3"
+        ? rawBoards.filter((b): b is "WAEC" | "NECO" => b === "WAEC" || b === "NECO")
+        : []
+  const maxSubjects = getSavedSubjectLimit({ learningMode: mode, examBoards, isPro: false })
+  const subjects = [...new Set(rawSetup.subjects.filter((item: unknown) => typeof item === "string" && SUBJECTS.includes(item as typeof SUBJECTS[number])))]
+  if (!mode || !subjects.length || subjects.length > maxSubjects) {
     return NextResponse.json({ error: "Check your goal and subject choices.", field: "setup" }, { status: 400 })
   }
   const setup = {
     learningMode: mode,
     schoolName: typeof rawSetup.schoolName === "string" ? rawSetup.schoolName.trim().slice(0, 100) : "",
-    classLevel: CLASS_LEVELS.find((level) => level === rawSetup.classLevel) ?? "",
+    classLevel,
     department: DEPARTMENTS.find((item) => item === rawSetup.department) ?? "",
-    examType: EXAM_TYPES.find((item) => item === rawSetup.examType) ?? "",
-    subjects: [...new Set(subjects)],
+    examType: examType || (examBoards[0] ?? ""),
+    examBoards,
+    juniorExitPrep: mode === "school" && classLevel === "JSS 3" && rawSetup.juniorExitPrep === true,
+    subjects,
     studyEmailsEnabled: rawSetup.studyEmailsEnabled !== false,
   }
   if (!process.env.RESEND_API_KEY) {

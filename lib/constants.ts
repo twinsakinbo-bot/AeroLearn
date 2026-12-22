@@ -67,7 +67,8 @@ export const SS_SUBJECTS_BY_DEPARTMENT: Record<Department, string[]> = {
     "Literature-in-English",
     "Government",
     "History",
-    "CRS / IRK",
+    "Christian Religious Studies",
+    "Islamic Religious Studies",
     "Yoruba",
     "Igbo",
     "Hausa",
@@ -89,7 +90,7 @@ export const SS_SUBJECTS_BY_DEPARTMENT: Record<Department, string[]> = {
   ],
 }
 
-// Flat list for admin/question panels (all subjects combined)
+// Flat list for admin/question panels and legacy compatibility (all subjects combined)
 export const SUBJECTS = [
   "Mathematics",
   "English Language",
@@ -109,8 +110,10 @@ export const SUBJECTS = [
   "Basic Science",
   "Basic Technology",
   "Social Studies",
-  "History",
+  "Christian Religious Studies",
+  "Islamic Religious Studies",
   "CRS / IRK",
+  "History",
   "Creative Arts",
   "Computer Studies",
   "French Language",
@@ -122,6 +125,35 @@ export const SUBJECTS = [
   "Hausa",
 ] as const
 export type Subject = typeof SUBJECTS[number]
+
+// Senior secondary / exam-prep subjects (excludes JSS-only subjects and combined "CRS / IRK")
+export const SENIOR_EXAM_SUBJECTS = [
+  "English Language",
+  "Mathematics",
+  "Physics",
+  "Chemistry",
+  "Biology",
+  "Further Mathematics",
+  "Agricultural Science",
+  "Computer Science",
+  "Geography",
+  "Economics",
+  "Accounting",
+  "Commerce",
+  "Government",
+  "Civic Education",
+  "Literature-in-English",
+  "History",
+  "Christian Religious Studies",
+  "Islamic Religious Studies",
+  "French Language",
+  "Fine Art",
+  "Music",
+  "Yoruba",
+  "Igbo",
+  "Hausa",
+] as const
+export type SeniorExamSubject = typeof SENIOR_EXAM_SUBJECTS[number]
 
 export const DIFFICULTIES = ["beginner", "intermediate", "advanced"] as const
 export type Difficulty = typeof DIFFICULTIES[number]

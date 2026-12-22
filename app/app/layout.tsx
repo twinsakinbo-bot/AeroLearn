@@ -27,9 +27,10 @@ import {
 
 import { BottomNav } from "@/components/ui/bottom-nav"
 import { Logo } from "@/components/ui/logo"
-import { isNavActive, navGroups } from "@/components/ui/nav-config"
+import { getNavGroupsForLearner, isNavActive, type NavGroup } from "@/components/ui/nav-config"
 import { useTheme } from "@/components/ui/theme-provider"
 import { Tooltip } from "@/components/ui/tooltip"
+import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
 import { cn } from "@/lib/utils"
 import { isProUser } from "@/lib/subscription"
 import { planName } from "@/lib/plans"
@@ -122,11 +123,13 @@ function StatPill({
  * can be collapsed to icons) and once in the mobile drawer.
  */
 function NavSections({
+  groups,
   collapsed,
   pathname,
   unread,
   onNavigate,
 }: {
+  groups: NavGroup[]
   collapsed: boolean
   pathname: string
   unread: number
@@ -134,7 +137,7 @@ function NavSections({
 }) {
   return (
     <>
-      {navGroups.map((group, groupIndex) => (
+      {groups.map((group, groupIndex) => (
         <div key={group.title ?? `group-${groupIndex}`} className={groupIndex > 0 ? "mt-6" : ""}>
           {group.title &&
             (collapsed ? (
@@ -409,6 +412,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     ? "24-hour Trust Pass"
     : isPro ? `${planName(userProfile?.subscription)} Pro`.replace("Pro Pro", "Pro") : "Free plan"
   const isAdmin = userProfile?.role === "admin"
+  const learnerJourney = getLearnerJourneyFlags(normalizeLearnerProfile(userProfile))
+  const learnerNavGroups = getNavGroupsForLearner({
+    showMockExamsNav: learnerJourney.showMockExamsNav,
+  })
   const unread: number = userProfile?.unreadMessagesCount || 0
   const streak: number = userProfile?.streak || 0
   const xp: number = userProfile?.xp || 0
@@ -436,7 +443,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Main navigation"
           className="scrollbar-hide flex-1 overflow-y-auto px-3 py-4"
         >
-          <NavSections collapsed={collapsed} pathname={pathname} unread={unread} />
+          <NavSections groups={learnerNavGroups} collapsed={collapsed} pathname={pathname} unread={unread} />
         </nav>
 
         <div className="shrink-0 border-t border-hairline p-3">
@@ -505,6 +512,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
             <nav aria-label="All sections" className="flex-1 overflow-y-auto px-3 py-4">
               <NavSections
+                groups={learnerNavGroups}
                 collapsed={false}
                 pathname={pathname}
                 unread={unread}
