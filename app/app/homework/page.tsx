@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { Tabs } from "@/components/ui/tabs"
+import { isSubjectAllowedForLearner, normalizeLearnerProfile } from "@/lib/learner-profile"
 import { cn } from "@/lib/utils"
 
 /**
@@ -112,7 +113,12 @@ export default function HomeworkPage() {
         ])
 
         if (homeworkSnap) {
-          setHomework(homeworkSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Homework))
+          const allHomework = homeworkSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Homework)
+          const normalized = normalizeLearnerProfile(data)
+          const scoped = normalized.subjects.length > 0
+            ? allHomework.filter((item) => !item.subject || isSubjectAllowedForLearner(normalized, item.subject))
+            : allHomework
+          setHomework(scoped)
         }
         setSubmissions(submissionSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Submission))
       } catch (err) {

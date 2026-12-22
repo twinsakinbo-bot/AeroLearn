@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { auth, onAuthStateChanged } from "@/lib/auth"
+import { db, doc, getDoc } from "@/lib/db"
 import { Camera, CheckCircle2, Loader2, Lock, RefreshCcw, Sparkles, X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -9,7 +10,7 @@ import remarkGfm from "remark-gfm"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
-import { SUBJECTS } from "@/lib/constants"
+import { normalizeLearnerProfile } from "@/lib/learner-profile"
 import { getUserSubscription } from "@/lib/subscription"
 
 /**
@@ -25,8 +26,9 @@ const MAX_BYTES = 5 * 1024 * 1024
 export default function EssayGraderPage() {
   const [isPro, setIsPro] = useState<boolean | null>(null)
   const [checking, setChecking] = useState(true)
+  const [allowedSubjects, setAllowedSubjects] = useState<string[]>([])
 
-  const [subject, setSubject] = useState<string>(SUBJECTS[0])
+  const [subject, setSubject] = useState<string>("")
   const [question, setQuestion] = useState("")
   const [image, setImage] = useState<string | null>(null)
   const [grading, setGrading] = useState(false)
@@ -43,8 +45,17 @@ export default function EssayGraderPage() {
         return
       }
       try {
-        const subscription = await getUserSubscription(user.uid)
+        const [subscription, profileSnap] = await Promise.all([
+          getUserSubscription(user.uid),
+          getDoc(doc(db, "users", user.uid)),
+        ])
         setIsPro(subscription.isPro)
+        if (profileSnap.exists()) {
+          const normalized = normalizeLearnerProfile(profileSnap.data())
+          const mine = [...normalized.subjects]
+          setAllowedSubjects(mine)
+          if (mine.length > 0) setSubject((current) => current || mine[0])
+        }
       } catch (err) {
         console.error("Failed to check subscription:", err)
         setIsPro(false)
@@ -173,6 +184,21 @@ export default function EssayGraderPage() {
     )
   }
 
+  if (allowedSubjects.length === 0) {
+    return (
+      <>
+        {header}
+        <EmptyState
+          icon={Sparkles}
+          title="Choose your subjects first"
+          description="Essay grading is matched to the subjects you are studying. Pick them in Settings to continue."
+          actionText="Choose subjects"
+          actionHref="/app/settings"
+        />
+      </>
+    )
+  }
+
   return (
     <>
       {header}
@@ -190,7 +216,7 @@ export default function EssayGraderPage() {
                 onChange={(event) => setSubject(event.target.value)}
                 className="select-premium"
               >
-                {SUBJECTS.map((name) => (
+                {allowedSubjects.map((name) => (
                   <option key={name} value={name}>
                     {name}
                   </option>

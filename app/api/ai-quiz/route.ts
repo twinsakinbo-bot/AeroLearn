@@ -39,7 +39,13 @@ import { parseAiRows } from "@/lib/ai-json"
 import { requireUser } from "@/lib/api-auth"
 import { enforceAiRateLimit } from "@/lib/ai-rate-limit"
 import { freeGenerationGate } from "@/lib/ai-quota"
-import { CLASS_LEVELS } from "@/lib/constants"
+import { getAdminDb } from "@/lib/db-admin"
+import {
+  getAllowedLessonTracks,
+  getPrimaryLessonTrack,
+  isSubjectAllowedForLearner,
+  normalizeLearnerProfile,
+} from "@/lib/learner-profile"
 import { correctLetterOf, optionsOf, questionText, type StoredQuestion } from "@/lib/questions"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
 import { getStructuredSyllabusPlan } from "@/lib/syllabus-catalog"
@@ -208,17 +214,36 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null)
     const subject = cap(body?.subject, 60)
     const difficulty = cap(body?.difficulty, 40)
-    const exam = cap(body?.exam, 20) || "WAEC"
 
     if (!subject) {
       return NextResponse.json({ error: "Pick a subject first." }, { status: 400 })
     }
+
+    const userSnap = await getAdminDb().collection("users").doc(gate.uid).get()
+    const profileData = (userSnap.data() as Record<string, unknown> | undefined) ?? null
+    const isAdmin = profileData?.role === "admin"
+    const normalized = normalizeLearnerProfile(profileData)
+
+    if (!isAdmin && normalized.subjects.length > 0 && !isSubjectAllowedForLearner(normalized, subject)) {
+      return NextResponse.json(
+        { error: "You can only practise subjects saved in your study setup." },
+        { status: 403 },
+      )
+    }
+
+    const allowedTracks = getAllowedLessonTracks(normalized)
+    const requestedTrack = cap(body?.classLevel, 20)
+    const classLevel = isAdmin
+      ? requestedTrack
+      : (allowedTracks as readonly string[]).includes(requestedTrack)
+        ? requestedTrack
+        : getPrimaryLessonTrack(normalized)
+    const exam = isAdmin
+      ? cap(body?.exam, 20) || "WAEC"
+      : normalized.examBoards[0] ?? (classLevel.startsWith("JSS") ? "BECE" : classLevel === "JAMB" ? "JAMB" : "WAEC")
+
     const quota = await freeGenerationGate(gate.uid, "practice")
     if (quota) return quota
-
-    /* Anything that is not a real class level is dropped — see the note above. */
-    const requested = cap(body?.classLevel, 20)
-    const classLevel = (CLASS_LEVELS as readonly string[]).includes(requested) ? requested : ""
 
     const asked = Number(body?.numQuestions)
     const count = Number.isFinite(asked)

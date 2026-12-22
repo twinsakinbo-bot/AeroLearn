@@ -20,9 +20,11 @@ import "katex/dist/katex.min.css"
 
 import { AiChatBox } from "@/components/learn/AiChatBox"
 import { FlashcardDeck } from "@/components/learn/FlashcardDeck"
+import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { ReportMistakeButton } from "@/components/ui/report-mistake-button"
+import { isLessonAllowedForLearner, normalizeLearnerProfile } from "@/lib/learner-profile"
 import type { Lesson } from "@/lib/types/lesson"
 import { richText } from "@/lib/rich-text"
 import { cn } from "@/lib/utils"
@@ -102,6 +104,8 @@ export default function LessonViewPage() {
   const id = Array.isArray(params.id) ? params.id[0] : (params.id as string)
 
   const [lesson, setLesson] = useState<Lesson | null>(null)
+  const [profile, setProfile] = useState<Record<string, unknown> | null>(null)
+  const [profileLoaded, setProfileLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
 
   const [answers, setAnswers] = useState<Record<number, string>>({})
@@ -117,13 +121,22 @@ export default function LessonViewPage() {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) return
+      if (!user) {
+        setProfileLoaded(true)
+        return
+      }
       try {
         const snap = await getDoc(doc(db, "users", user.uid))
-        const completed = snap.exists() ? snap.data().completedLessons : null
-        if (Array.isArray(completed) && completed.includes(id)) setDone(true)
+        if (snap.exists()) {
+          const data = snap.data()
+          setProfile(data)
+          const completed = data.completedLessons
+          if (Array.isArray(completed) && completed.includes(id)) setDone(true)
+        }
       } catch (err) {
         console.error("Failed to check your progress:", err)
+      } finally {
+        setProfileLoaded(true)
       }
     })
     return () => unsubscribe()
@@ -211,8 +224,32 @@ export default function LessonViewPage() {
     }
   }
 
-  if (loading) return <LoadingState full text="Loading the lesson…" />
+  if (loading || !profileLoaded) return <LoadingState full text="Loading the lesson…" />
   if (!lesson) return null
+
+  const isAdmin = profile?.role === "admin"
+  if (!isAdmin && profile) {
+    const normalized = normalizeLearnerProfile(profile)
+    if (!isLessonAllowedForLearner(normalized, lesson)) {
+      return (
+        <>
+          <PageHeader
+            backHref="/app/learn"
+            backLabel="Back to your lessons"
+            eyebrow="Lessons"
+            title="Outside your study track"
+          />
+          <EmptyState
+            icon={BookOpen}
+            title="This lesson isn't in your current track"
+            description="AeroLearn keeps your lessons focused on the class, exam syllabus, and subjects you chose. Update your setup in Settings if you want to switch."
+            actionText="Back to my lessons"
+            actionHref="/app/learn"
+          />
+        </>
+      )
+    }
+  }
 
   const homework = lesson.homework ?? []
   const score = homework.filter((question, index) => answers[index] === question.correctAnswer).length

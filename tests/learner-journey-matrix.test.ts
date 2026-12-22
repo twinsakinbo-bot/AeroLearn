@@ -5,9 +5,13 @@ import { getNavGroupsForLearner } from "../components/ui/nav-config"
 import { SENIOR_EXAM_SUBJECTS } from "../lib/constants"
 import {
   buildLearnerProfilePatch,
+  getAllowedLessonTracks,
   getLearnerJourneyFlags,
+  getPrimaryLessonTrack,
   getSavedSubjectLimit,
   getSelectableSubjectsForPath,
+  isLessonAllowedForLearner,
+  isSubjectAllowedForLearner,
   normalizeLearnerProfile,
   validateLearnerSetup,
 } from "../lib/learner-profile"
@@ -336,4 +340,83 @@ test("new onboarding and eligibility copy never leaks provider names or technica
     assert.doesNotMatch(ss3None.title, forbidden)
     assert.doesNotMatch(ss3None.detail, forbidden)
   }
+})
+
+test("strict track and subject enforcement limits every student to what they are learning", () => {
+  const jambOnly = normalizeLearnerProfile({
+    learningMode: "exam",
+    examType: "JAMB",
+    examBoards: ["JAMB"],
+    subjects: ["English Language", "Mathematics", "Physics", "Chemistry"],
+    onboardingCompleted: true,
+  })
+  assert.deepEqual(getAllowedLessonTracks(jambOnly), ["JAMB"])
+  assert.equal(getPrimaryLessonTrack(jambOnly), "JAMB")
+  assert.equal(isLessonAllowedForLearner(jambOnly, { classLevel: "JAMB", subject: "Physics" }), true)
+  assert.equal(isLessonAllowedForLearner(jambOnly, { classLevel: "WAEC", subject: "Physics" }), false)
+  assert.equal(isLessonAllowedForLearner(jambOnly, { classLevel: "SS 3", subject: "Physics" }), false)
+  assert.equal(isLessonAllowedForLearner(jambOnly, { classLevel: "JAMB", subject: "Biology" }), false)
+  assert.equal(isSubjectAllowedForLearner(jambOnly, "physics"), true)
+  assert.equal(isSubjectAllowedForLearner(jambOnly, "Economics"), false)
+
+  const waecAndJamb = normalizeLearnerProfile({
+    learningMode: "exam",
+    examType: "JAMB",
+    examBoards: ["JAMB", "WAEC"],
+    subjects: ["English Language", "Mathematics", "Biology"],
+    onboardingCompleted: true,
+  })
+  assert.deepEqual(getAllowedLessonTracks(waecAndJamb), ["JAMB", "WAEC"])
+
+  const waecOnly = normalizeLearnerProfile({
+    learningMode: "exam",
+    examType: "WAEC",
+    examBoards: ["WAEC"],
+    subjects: ["Biology"],
+    onboardingCompleted: true,
+  })
+  assert.deepEqual(getAllowedLessonTracks(waecOnly), ["WAEC"])
+  assert.equal(isLessonAllowedForLearner(waecOnly, { classLevel: "JAMB", subject: "Biology" }), false)
+
+  const necoOnly = normalizeLearnerProfile({
+    learningMode: "exam",
+    examType: "NECO",
+    examBoards: ["NECO"],
+    subjects: ["Government"],
+    onboardingCompleted: true,
+  })
+  assert.deepEqual(getAllowedLessonTracks(necoOnly), ["WAEC"])
+
+  const ss3Waec = normalizeLearnerProfile({
+    learningMode: "school",
+    classLevel: "SS 3",
+    department: "Science",
+    examBoards: ["WAEC"],
+    subjects: ["Mathematics", "Physics"],
+    onboardingCompleted: true,
+  })
+  assert.deepEqual(getAllowedLessonTracks(ss3Waec), ["SS 3", "WAEC"])
+  assert.equal(isLessonAllowedForLearner(ss3Waec, { classLevel: "SS 2", subject: "Physics" }), false)
+  assert.equal(isLessonAllowedForLearner(ss3Waec, { classLevel: "JAMB", subject: "Physics" }), false)
+
+  const ss3NoExams = normalizeLearnerProfile({
+    learningMode: "school",
+    classLevel: "SS 3",
+    department: "Art",
+    examBoards: [],
+    subjects: ["Literature in English"],
+    onboardingCompleted: true,
+  })
+  assert.deepEqual(getAllowedLessonTracks(ss3NoExams), ["SS 3"])
+
+  const jss2 = normalizeLearnerProfile({
+    learningMode: "school",
+    classLevel: "JSS 2",
+    subjects: ["Basic Science", "Mathematics"],
+    onboardingCompleted: true,
+  })
+  assert.deepEqual(getAllowedLessonTracks(jss2), ["JSS 2"])
+  assert.equal(isLessonAllowedForLearner(jss2, { classLevel: "JSS 2", subject: "Basic Science" }), true)
+  assert.equal(isLessonAllowedForLearner(jss2, { classLevel: "SS 1", subject: "Basic Science" }), false)
+  assert.equal(isLessonAllowedForLearner(jss2, { classLevel: "JSS 2", subject: "Physics" }), false)
 })

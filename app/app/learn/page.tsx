@@ -13,8 +13,12 @@ import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { ProgressBar } from "@/components/ui/progress-bar"
 import { SubjectIcon } from "@/components/ui/subject-icon"
-import { CLASS_LEVELS, LESSON_TRACKS, SUBJECTS } from "@/lib/constants"
-import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
+import {
+  getAllowedLessonTracks,
+  getPrimaryLessonTrack,
+  isSubjectAllowedForLearner,
+  normalizeLearnerProfile,
+} from "@/lib/learner-profile"
 import type { Lesson } from "@/lib/types/lesson"
 import { termRank } from "@/lib/types/lesson"
 import { cn } from "@/lib/utils"
@@ -43,19 +47,17 @@ export default function LearnPage() {
   const router = useRouter()
 
   const [profile, setProfile] = useState<Record<string, unknown> | null>(null)
+  const [requestedSubject, setRequestedSubject] = useState<string | null>(null)
   const [subject, setSubject] = useState<string | null>(null)
   const [classLevel, setClassLevel] = useState<string>("SS 3")
   const [lessons, setLessons] = useState<StoredLesson[]>([])
-  const [publishedSubjects, setPublishedSubjects] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingLessons, setLoadingLessons] = useState(false)
 
-  /* `?subject=` lets Practice and Homework link straight into a subject. */
+  /* `?subject=` lets Practice and Homework link straight into one of the student's saved subjects. */
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("subject")
-    if (!wanted) return
-    const match = SUBJECTS.find((name) => name.toLowerCase() === wanted.toLowerCase())
-    setSubject(match || wanted)
+    if (wanted) setRequestedSubject(wanted.trim())
   }, [])
 
   useEffect(() => {
@@ -70,14 +72,7 @@ export default function LearnPage() {
           const data = snap.data()
           setProfile(data)
           const normalized = normalizeLearnerProfile(data)
-          const flags = getLearnerJourneyFlags(normalized)
-          if (flags.isExamOnlyTrack) {
-            if (flags.eligibleMockBoards.includes("JAMB")) setClassLevel("JAMB")
-            else if (flags.eligibleMockBoards.includes("WAEC") || flags.eligibleMockBoards.includes("NECO")) setClassLevel("WAEC")
-            else setClassLevel("JAMB")
-          } else if (typeof normalized.classLevel === "string") {
-            setClassLevel(normalized.classLevel)
-          }
+          setClassLevel(getPrimaryLessonTrack(normalized))
         }
       } catch (err) {
         console.error("Failed to load your profile:", err)
@@ -92,27 +87,35 @@ export default function LearnPage() {
     () => (profile ? normalizeLearnerProfile(profile) : null),
     [profile],
   )
-  const journeyFlags = useMemo(
-    () => (normalizedProfile ? getLearnerJourneyFlags(normalizedProfile) : null),
+
+  const availableTracks = useMemo(() => {
+    if (!normalizedProfile) return [classLevel]
+    return getAllowedLessonTracks(normalizedProfile)
+  }, [normalizedProfile, classLevel])
+
+  useEffect(() => {
+    if (availableTracks.length > 0 && !availableTracks.includes(classLevel as (typeof availableTracks)[number])) {
+      setClassLevel(availableTracks[0])
+    }
+  }, [availableTracks, classLevel])
+
+  /** Strictly the student's own saved subjects. */
+  const mySubjects = useMemo(
+    () => (normalizedProfile ? [...normalizedProfile.subjects] : []),
     [normalizedProfile],
   )
 
-  const availableTracks = useMemo(() => {
-    if (!journeyFlags) return [...LESSON_TRACKS]
-    if (journeyFlags.isExamOnlyTrack) return ["JAMB", "WAEC", "SS 3"]
-    if (normalizedProfile?.classLevel === "SS 3") return ["SS 3", "JAMB", "WAEC", "SS 2", "SS 1"]
-    return [...CLASS_LEVELS]
-  }, [journeyFlags, normalizedProfile])
-
+  /* Honor `?subject=` only when it belongs to what the student is actually learning. */
   useEffect(() => {
-    let cancelled = false
-    getDocs(query(collection(db, "lessons"), where("classLevel", "==", classLevel)))
-      .then((snap) => {
-        if (!cancelled) setPublishedSubjects(Array.from(new Set(snap.docs.map((entry) => String(entry.data().subject || "")).filter(Boolean))))
-      })
-      .catch((error) => console.error("Could not list published subjects:", error))
-    return () => { cancelled = true }
-  }, [classLevel])
+    if (!requestedSubject || !normalizedProfile) return
+    if (isSubjectAllowedForLearner(normalizedProfile, requestedSubject)) {
+      const exact = normalizedProfile.subjects.find(
+        (item) => item.trim().toLowerCase() === requestedSubject.toLowerCase(),
+      )
+      if (exact) setSubject(exact)
+    }
+    setRequestedSubject(null)
+  }, [requestedSubject, normalizedProfile])
 
   useEffect(() => {
     if (!subject) return
@@ -152,17 +155,6 @@ export default function LearnPage() {
     [profile],
   )
 
-  /** The student's own subjects when they have chosen any, else all of them. */
-  const mySubjects = useMemo(() => {
-    const chosen = Array.isArray(profile?.subjects) ? (profile!.subjects as string[]) : []
-    if (publishedSubjects.length > 0 && chosen.length === 0) return publishedSubjects
-    if (chosen.length > 0) {
-      const merged = Array.from(new Set([...chosen, ...publishedSubjects.filter((s) => chosen.includes(s))]))
-      return merged
-    }
-    return [...SUBJECTS]
-  }, [profile, publishedSubjects])
-
   const terms = useMemo(() => {
     const groups = new Map<string, StoredLesson[]>()
     for (const lesson of lessons) {
@@ -181,6 +173,31 @@ export default function LearnPage() {
     window.history.replaceState({}, "", "/app/learn")
   }, [])
 
+  const trackControl =
+    availableTracks.length > 1 ? (
+      <>
+        <label htmlFor="learn-track" className="sr-only">
+          Your curriculum or exam syllabus track
+        </label>
+        <select
+          id="learn-track"
+          value={classLevel}
+          onChange={(event) => setClassLevel(event.target.value)}
+          className="select-premium w-auto"
+        >
+          {availableTracks.map((level) => (
+            <option key={level} value={level}>
+              {trackDisplayLabel(level)}
+            </option>
+          ))}
+        </select>
+      </>
+    ) : (
+      <span className="badge bg-accent/10 px-3 py-1.5 text-caption font-semibold text-accent">
+        {trackDisplayLabel(classLevel)}
+      </span>
+    )
+
   if (loading) return <LoadingState full text="Loading your lessons…" />
 
   if (!subject) {
@@ -191,48 +208,38 @@ export default function LearnPage() {
           title="Learn"
           subtitle={
             classLevel === "JAMB" || classLevel === "WAEC"
-              ? `Studying from the ${trackDisplayLabel(classLevel)}. Pick a subject to open its syllabus lessons.`
-              : `Pick a subject to see its ${classLevel} lessons, term by term.`
+              ? `Studying from the ${trackDisplayLabel(classLevel)}. Pick one of your subjects to open its syllabus lessons.`
+              : `Pick one of your subjects to see its ${classLevel} lessons, term by term.`
           }
-          actions={
-            availableTracks.length > 1 ? (
-              <>
-                <label htmlFor="learn-track-root" className="sr-only">
-                  Curriculum or exam syllabus track
-                </label>
-                <select
-                  id="learn-track-root"
-                  value={classLevel}
-                  onChange={(event) => setClassLevel(event.target.value)}
-                  className="select-premium w-auto"
-                >
-                  {availableTracks.map((level) => (
-                    <option key={level} value={level}>
-                      {trackDisplayLabel(level)}
-                    </option>
-                  ))}
-                </select>
-              </>
-            ) : undefined
-          }
+          actions={trackControl}
         />
 
-        <ul className="grid animate-fade-in grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {mySubjects.map((name) => (
-            <li key={name}>
-              <button
-                type="button"
-                onClick={() => setSubject(name)}
-                className="card-interactive flex w-full flex-col items-center p-5 text-center"
-              >
-                <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                  <SubjectIcon subject={name} className="h-6 w-6" />
-                </span>
-                <span className="mt-3 text-body-sm font-semibold text-foreground">{name}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {mySubjects.length === 0 ? (
+          <EmptyState
+            icon={BookOpen}
+            title="No subjects chosen yet"
+            description="Pick the subjects you are studying in Settings to see your lessons here."
+            actionText="Choose subjects"
+            actionHref="/app/settings"
+          />
+        ) : (
+          <ul className="grid animate-fade-in grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {mySubjects.map((name) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  onClick={() => setSubject(name)}
+                  className="card-interactive flex w-full flex-col items-center p-5 text-center"
+                >
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                    <SubjectIcon subject={name} className="h-6 w-6" />
+                  </span>
+                  <span className="mt-3 text-body-sm font-semibold text-foreground">{name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </>
     )
   }
@@ -246,25 +253,7 @@ export default function LearnPage() {
         backLabel="All subjects"
         eyebrow="Lessons"
         title={subject}
-        actions={
-          <>
-            <label htmlFor="learn-class" className="sr-only">
-              Class or syllabus track
-            </label>
-            <select
-              id="learn-class"
-              value={classLevel}
-              onChange={(event) => setClassLevel(event.target.value)}
-              className="select-premium w-auto"
-            >
-              {availableTracks.map((level) => (
-                <option key={level} value={level}>
-                  {trackDisplayLabel(level)}
-                </option>
-              ))}
-            </select>
-          </>
-        }
+        actions={trackControl}
       />
 
       {lessons.length > 0 && (

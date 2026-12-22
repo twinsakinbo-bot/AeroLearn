@@ -1051,7 +1051,10 @@ export default function MockExamsPage() {
             onChange={(e) => setExamType(e.target.value)}
             className="select-premium"
           >
-            {EXAM_TYPES.map((type) => (
+            {(journeyFlags && journeyFlags.eligibleMockBoards.length > 0
+              ? journeyFlags.eligibleMockBoards
+              : EXAM_TYPES
+            ).map((type) => (
               <option key={type} value={type}>
                 {type}
               </option>
@@ -1072,7 +1075,10 @@ export default function MockExamsPage() {
             )}
           </div>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-            {SUBJECTS.map((subject) => {
+            {(normalizedProfile && normalizedProfile.subjects.length > 0
+              ? normalizedProfile.subjects
+              : SUBJECTS
+            ).map((subject) => {
               const chosen = selectedSubjects.includes(subject)
               return (
                 <li key={subject}>

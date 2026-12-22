@@ -10,6 +10,7 @@ import {
   type Department,
   type ExamType,
   type LearningMode,
+  type LessonTrack,
 } from "./constants"
 import { MOCK_EXAM_BOARDS, type MockExamBoard } from "./mock-subject-catalog"
 
@@ -261,6 +262,80 @@ export function getLearnerJourneyFlags(profile: NormalizedLearnerProfile): Learn
     eligibleMockBoards: [],
     routeGuardReason: "no_supported_exam_board",
   }
+}
+
+function tracksFromBoards(boards: readonly MockExamBoard[]): LessonTrack[] {
+  const tracks: LessonTrack[] = []
+  for (const board of boards) {
+    const mapped: LessonTrack = board === "JAMB" ? "JAMB" : "WAEC"
+    if (!tracks.includes(mapped)) tracks.push(mapped)
+  }
+  return tracks
+}
+
+/**
+ * Returns ONLY the lesson/syllabus tracks that match what the student is actively learning.
+ * - JSS 1–3, SS 1–2 school students: strictly their own class (`[classLevel]`).
+ * - SS 3 school students: `"SS 3"` plus any exam syllabus they explicitly selected (`"WAEC"` / `"JAMB"`).
+ * - Exam-prep students: strictly the syllabus track(s) for their chosen exam board(s)
+ *   (e.g. JAMB-only -> `["JAMB"]`, WAEC/NECO-only -> `["WAEC"]`, JAMB+WAEC -> `["JAMB", "WAEC"]`).
+ * - Self-learning / legacy profiles: their saved class and/or chosen exam boards, else `["SS 3"]`.
+ */
+export function getAllowedLessonTracks(profile: NormalizedLearnerProfile): LessonTrack[] {
+  if (profile.learningMode === "school") {
+    if (profile.classLevel === "SS 3") {
+      const tracks: LessonTrack[] = ["SS 3"]
+      for (const track of tracksFromBoards(profile.examBoards)) {
+        if (!tracks.includes(track)) tracks.push(track)
+      }
+      return tracks
+    }
+    if (profile.classLevel) return [profile.classLevel]
+    return ["SS 3"]
+  }
+
+  if (profile.learningMode === "exam") {
+    const flags = getLearnerJourneyFlags(profile)
+    const boardTracks = tracksFromBoards(flags.eligibleMockBoards)
+    if (boardTracks.length > 0) return boardTracks
+    return profile.classLevel ? [profile.classLevel] : ["SS 3"]
+  }
+
+  const combined: LessonTrack[] = []
+  if (profile.classLevel) combined.push(profile.classLevel)
+  for (const track of tracksFromBoards(profile.examBoards)) {
+    if (!combined.includes(track)) combined.push(track)
+  }
+  return combined.length > 0 ? combined : ["SS 3"]
+}
+
+export function getPrimaryLessonTrack(profile: NormalizedLearnerProfile): LessonTrack {
+  return getAllowedLessonTracks(profile)[0]
+}
+
+export function isSubjectAllowedForLearner(
+  profile: NormalizedLearnerProfile,
+  subject: string | null | undefined,
+): boolean {
+  const clean = typeof subject === "string" ? subject.trim().toLowerCase() : ""
+  if (!clean) return false
+  if (profile.subjects.length === 0) return false
+  return profile.subjects.some((item) => item.trim().toLowerCase() === clean)
+}
+
+export function isLessonAllowedForLearner(
+  profile: NormalizedLearnerProfile,
+  lesson: { classLevel?: string | null; subject?: string | null },
+): boolean {
+  const allowedTracks = getAllowedLessonTracks(profile)
+  const lessonTrack = typeof lesson.classLevel === "string" ? lesson.classLevel.trim() : ""
+  if (lessonTrack && !(allowedTracks as readonly string[]).includes(lessonTrack)) {
+    return false
+  }
+  if (profile.subjects.length > 0 && lesson.subject) {
+    return isSubjectAllowedForLearner(profile, lesson.subject)
+  }
+  return true
 }
 
 export function getSelectableSubjectsForPath(input: {

@@ -11,7 +11,8 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { ReportMistakeButton } from "@/components/ui/report-mistake-button"
-import { SUBJECTS, type Subject } from "@/lib/constants"
+import { type Subject } from "@/lib/constants"
+import { getPrimaryLessonTrack, normalizeLearnerProfile } from "@/lib/learner-profile"
 import {
   correctLetterOf,
   optionsOf,
@@ -111,12 +112,12 @@ export default function PracticePage() {
   const [uid, setUid] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [subscription, setSubscription] = useState<UserSubscriptionInfo | null>(null)
-  /* Sent to the quiz route as the syllabus anchor. Empty is fine — the route
-     falls back to a generic senior-secondary prompt. */
+  /* Sent to the quiz route as the syllabus anchor. */
   const [classLevel, setClassLevel] = useState("")
-  /* The exam the student named at signup. Null when they chose to learn without
+  /* The exam the student named at signup. Empty when they chose to learn without
      an exam in mind, in which case the class level decides. */
   const [targetExam, setTargetExam] = useState("")
+  const [savedSubjects, setSavedSubjects] = useState<string[]>([])
 
   const [quiz, setQuiz] = useState<Quiz | null>(null)
   const [generating, setGenerating] = useState(false)
@@ -146,10 +147,15 @@ export default function PracticePage() {
           getDoc(doc(db, "users", user.uid)),
         ])
         setSubscription(sub)
-        const stored = profile.exists() ? profile.data()?.classLevel : undefined
-        if (typeof stored === "string") setClassLevel(stored)
-        const exam = profile.exists() ? profile.data()?.examType : undefined
-        if (typeof exam === "string" && exam && exam !== "Other") setTargetExam(exam)
+        if (profile.exists()) {
+          const data = profile.data()
+          const normalized = normalizeLearnerProfile(data)
+          setSavedSubjects([...normalized.subjects])
+          const primaryTrack = getPrimaryLessonTrack(normalized)
+          setClassLevel(normalized.classLevel ?? primaryTrack)
+          const exam = normalized.examBoards[0] ?? (normalized.examType && normalized.examType !== "Other" ? normalized.examType : "")
+          if (exam) setTargetExam(exam)
+        }
       } catch (error) {
         console.error("Failed to load your subscription:", error)
       } finally {
@@ -338,13 +344,24 @@ export default function PracticePage() {
           </div>
         )}
 
-        <ConfigForm
-          onSubmit={generate}
-          disabled={generating}
-          isPro={subscription?.isPro ?? false}
-          exam={targetExam || examForClass(classLevel)}
-          classLevel={classLevel}
-        />
+        {savedSubjects.length === 0 ? (
+          <EmptyState
+            icon={Zap}
+            title="Choose your subjects first"
+            description="Practice quizzes are locked to the subjects you are studying. Pick them in Settings to begin."
+            actionText="Choose subjects"
+            actionHref="/app/settings"
+          />
+        ) : (
+          <ConfigForm
+            onSubmit={generate}
+            disabled={generating}
+            isPro={subscription?.isPro ?? false}
+            exam={targetExam || examForClass(classLevel)}
+            classLevel={classLevel}
+            allowedSubjects={savedSubjects}
+          />
+        )}
       </div>
     )
   }
@@ -516,12 +533,14 @@ function ConfigForm({
   isPro,
   exam,
   classLevel,
+  allowedSubjects,
 }: {
   onSubmit: (subject: Subject, difficulty: string, count: number) => void
   disabled: boolean
   isPro: boolean
   exam: string
   classLevel: string
+  allowedSubjects: string[]
 }) {
   const [subject, setSubject] = useState<Subject | null>(null)
   const [difficulty, setDifficulty] = useState("Medium")
@@ -537,8 +556,8 @@ function ConfigForm({
     >
       <h2 className="text-body font-semibold text-foreground">Configure your quiz</h2>
       <p className="mt-1 text-body-sm text-muted">
-        Questions follow the {exam} syllabus{classLevel ? ` at ${classLevel}` : ""}, taken from your
-        profile.{" "}
+        Questions follow the {exam} syllabus{classLevel ? ` at ${classLevel}` : ""}, locked to your
+        saved subjects.{" "}
         <Link href="/app/settings" className="font-semibold text-accent hover:underline">
           Change it in settings
         </Link>
@@ -557,7 +576,7 @@ function ConfigForm({
             className="select-premium"
           >
             <option value="">Pick a subject</option>
-            {SUBJECTS.map((s) => (
+            {allowedSubjects.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>

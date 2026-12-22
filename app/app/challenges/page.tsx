@@ -5,6 +5,8 @@ import { auth, onAuthStateChanged } from "@/lib/auth"
 import {
   collection,
   db,
+  doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -17,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { ProgressBar } from "@/components/ui/progress-bar"
+import { isSubjectAllowedForLearner, normalizeLearnerProfile } from "@/lib/learner-profile"
 import {
   correctLetterOf,
   optionsOf,
@@ -175,9 +178,12 @@ export default function ChallengesPage() {
         return
       }
       try {
-        const resultsSnap = await getDocs(
-          query(collection(db, "challengeResults"), where("userId", "==", user.uid), limit(200)),
-        )
+        const [resultsSnap, profileSnap] = await Promise.all([
+          getDocs(
+            query(collection(db, "challengeResults"), where("userId", "==", user.uid), limit(200)),
+          ),
+          getDoc(doc(db, "users", user.uid)),
+        ])
 
         const mine: Taken = {}
         for (const entry of resultsSnap.docs) {
@@ -193,7 +199,12 @@ export default function ChallengesPage() {
           await requestWeeklyChallenges(await user.getIdToken())
           items = await fetchChallenges()
         }
-        setChallenges(items)
+        const normalized = normalizeLearnerProfile(profileSnap.exists() ? profileSnap.data() : null)
+        const scoped =
+          normalized.subjects.length > 0
+            ? items.filter((item) => isSubjectAllowedForLearner(normalized, item.subject))
+            : items
+        setChallenges(scoped)
       } catch (err) {
         console.error("Failed to load the challenges:", err)
       } finally {

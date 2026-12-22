@@ -13,6 +13,11 @@ import { AI_FALLBACK_LINE, LibraryPendingNotice } from "@/components/ui/availabi
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
+import {
+  getAllowedLessonTracks,
+  isSubjectAllowedForLearner,
+  normalizeLearnerProfile,
+} from "@/lib/learner-profile"
 import type { Note, NoteBlock } from "@/lib/types/note"
 import { cn } from "@/lib/utils"
 
@@ -132,27 +137,52 @@ export default function NotesPage() {
         const data = snap.exists() ? snap.data() : null
         setProfile(data)
 
-        if (data?.classLevel) {
-          const [published, lessons] = await Promise.all([
-            getDocs(query(collection(db, "notes"), where("classLevel", "==", data.classLevel), where("isPublished", "==", true))),
-            getDocs(query(collection(db, "lessons"), where("classLevel", "==", data.classLevel))),
+        if (data) {
+          const normalized = normalizeLearnerProfile(data)
+          const allowedTracks = getAllowedLessonTracks(normalized)
+          const [publishedSnaps, lessonSnaps] = await Promise.all([
+            Promise.all(
+              allowedTracks.map((track) =>
+                getDocs(
+                  query(
+                    collection(db, "notes"),
+                    where("classLevel", "==", track),
+                    where("isPublished", "==", true),
+                  ),
+                ),
+              ),
+            ),
+            Promise.all(
+              allowedTracks.map((track) =>
+                getDocs(query(collection(db, "lessons"), where("classLevel", "==", track))),
+              ),
+            ),
           ])
-          const writtenLessons = lessons.docs.flatMap((entry) => {
-            const lesson = entry.data()
-            const content = typeof lesson.content === "string" ? lesson.content.trim() : ""
-            if (!content || content.includes("This is a comprehensive overview of")) return []
-            return [{
-              id: `lesson-${entry.id}`,
-              classLevel: String(lesson.classLevel || ""),
-              subject: String(lesson.subject || ""),
-              topic: String(lesson.topicTitle || ""),
-              title: String(lesson.topicTitle || "Lesson notes"),
-              content,
-              videoUrl: typeof lesson.videoUrl === "string" ? lesson.videoUrl : "",
-              isPublished: true,
-            } satisfies StoredNote]
-          })
-          setNotes([...published.docs.map((entry) => ({ id: entry.id, ...entry.data() }) as StoredNote), ...writtenLessons])
+          const rawPublished = publishedSnaps.flatMap((s) =>
+            s.docs.map((entry) => ({ id: entry.id, ...entry.data() }) as StoredNote),
+          )
+          const writtenLessons = lessonSnaps.flatMap((s) =>
+            s.docs.flatMap((entry) => {
+              const lesson = entry.data()
+              const content = typeof lesson.content === "string" ? lesson.content.trim() : ""
+              if (!content || content.includes("This is a comprehensive overview of")) return []
+              return [{
+                id: `lesson-${entry.id}`,
+                classLevel: String(lesson.classLevel || ""),
+                subject: String(lesson.subject || ""),
+                topic: String(lesson.topicTitle || ""),
+                title: String(lesson.topicTitle || "Lesson notes"),
+                content,
+                videoUrl: typeof lesson.videoUrl === "string" ? lesson.videoUrl : "",
+                isPublished: true,
+              } satisfies StoredNote]
+            }),
+          )
+          const combined = [...rawPublished, ...writtenLessons]
+          const scoped = combined.filter((note) =>
+            isSubjectAllowedForLearner(normalized, note.subject),
+          )
+          setNotes(scoped)
         }
       } catch (err) {
         console.error("Failed to load notes:", err)
@@ -163,11 +193,20 @@ export default function NotesPage() {
     return () => unsubscribe()
   }, [router])
 
+  const normalizedProfile = useMemo(
+    () => (profile ? normalizeLearnerProfile(profile) : null),
+    [profile],
+  )
+  const trackSummary = useMemo(() => {
+    if (!normalizedProfile) return "your class"
+    return getAllowedLessonTracks(normalizedProfile)
+      .map((t) => (t === "JAMB" ? "JAMB UTME" : t === "WAEC" ? "WAEC WASSCE" : t))
+      .join(" & ")
+  }, [normalizedProfile])
+
   const subjects = useMemo(
-    () => notes.length > 0
-      ? Array.from(new Set(notes.map((note) => note.subject)))
-      : (Array.isArray(profile?.subjects) ? (profile!.subjects as string[]) : []),
-    [profile, notes],
+    () => (normalizedProfile ? [...normalizedProfile.subjects] : []),
+    [normalizedProfile],
   )
 
   const countBySubject = useMemo(() => {
@@ -257,7 +296,7 @@ export default function NotesPage() {
         <PageHeader
           onBack={() => setSubject(null)}
           backLabel="All subjects"
-          eyebrow={String(profile?.classLevel ?? "")}
+          eyebrow={trackSummary}
           title={subject}
           subtitle={
             forSubject.length === 0
@@ -270,7 +309,7 @@ export default function NotesPage() {
           <EmptyState
             icon={FileText}
             title={`No ${subject} notes yet`}
-            description={`No ${subject} notes have been published for your class yet. ${AI_FALLBACK_LINE}`}
+            description={`No ${subject} notes have been published for ${trackSummary} yet. ${AI_FALLBACK_LINE}`}
             actionText={`Practise ${subject}`}
             actionHref={`/app/practice?subject=${encodeURIComponent(subject)}`}
           />
@@ -300,16 +339,14 @@ export default function NotesPage() {
       <PageHeader
         eyebrow="Library"
         title="Notes"
-        subtitle={`Written notes published for ${profile?.classLevel ? String(profile.classLevel) : "your class"}.`}
+        subtitle={`Written notes published for ${trackSummary}.`}
       />
 
       {notes.length === 0 && subjects.length > 0 && (
         <LibraryPendingNotice
           className="mb-6"
-          title="No notes for your class yet"
-          detail={`No written notes have been published for ${
-            profile?.classLevel ? String(profile.classLevel) : "your class"
-          } yet, so every subject below reads zero. ${AI_FALLBACK_LINE}`}
+          title="No notes for your track yet"
+          detail={`No written notes have been published for ${trackSummary} yet, so every subject below reads zero. ${AI_FALLBACK_LINE}`}
         />
       )}
 

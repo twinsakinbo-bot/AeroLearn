@@ -3,6 +3,7 @@ import { aiConfigured, aiLessonTextOnly, aiVisionModel, chatCompletion } from "@
 
 import { getAdminAuth, getAdminDb } from "@/lib/db-admin"
 import { isProUser } from "@/lib/plan-access"
+import { isSubjectAllowedForLearner, normalizeLearnerProfile } from "@/lib/learner-profile"
 import { enforceAiRateLimit } from "@/lib/ai-rate-limit"
 
 /**
@@ -36,7 +37,8 @@ export async function POST(req: Request) {
   if (aiLessonTextOnly()) return NextResponse.json({ error: "Only the lesson text tutor is available right now." }, { status: 503 })
   try {
     const profile = await getAdminDb().collection("users").doc(uid).get()
-    if (!isProUser(profile.data())) {
+    const profileData = (profile.data() as Record<string, unknown> | undefined) ?? null
+    if (!isProUser(profileData)) {
       return NextResponse.json(
         { error: "Essay grading is a Pro feature." },
         { status: 403 },
@@ -53,6 +55,19 @@ export async function POST(req: Request) {
     }
 
     const { question, subject, imageBase64 } = await req.json()
+    const isAdmin = profileData?.role === "admin"
+    const normalized = normalizeLearnerProfile(profileData)
+    if (
+      !isAdmin &&
+      normalized.subjects.length > 0 &&
+      typeof subject === "string" &&
+      !isSubjectAllowedForLearner(normalized, subject)
+    ) {
+      return NextResponse.json(
+        { error: "You can only grade essays for subjects saved in your study setup." },
+        { status: 403 },
+      )
+    }
 
     if (typeof imageBase64 !== "string" || imageBase64.length === 0) {
       return NextResponse.json({ error: "No image was provided." }, { status: 400 })
