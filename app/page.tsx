@@ -45,7 +45,7 @@ const DEMO_QUESTIONS = [
 ] as const
 
 const STATS = [
-  { value: "JSS1–SS3", label: "Every class, every core subject" },
+  { value: "JSS1–SS3", label: "Class and exam study tracks" },
   { value: "3 exams", label: "WAEC, NECO and JAMB practice" },
   { value: "₦2,500", label: "Per month for all of it" },
 ]
@@ -59,12 +59,12 @@ const STEPS = [
   {
     step: "02",
     title: "Learn a topic, then prove it",
-    body: "Read the lesson, then answer real past questions on the same topic while it's fresh. Every wrong answer comes with a worked explanation.",
+    body: "Read the lesson, then answer syllabus-aligned practice questions on the same topic while it's fresh. Every wrong answer comes with a worked explanation.",
   },
   {
     step: "03",
     title: "Sit full mocks under the clock",
-    body: "Timed papers in the CBT layout you'll meet on exam day, then a breakdown of which topics cost you the most marks.",
+    body: "Timed papers in a CBT layout, then a clear breakdown of which topics need more work.",
   },
 ]
 
@@ -119,8 +119,8 @@ export default function LandingPage() {
               </h1>
 
               <p className="mx-auto mt-5 max-w-xl text-body-lg text-muted lg:mx-0">
-                The full JSS1–SS3 curriculum, thousands of real past questions and timed mock
-                exams — in one app that tells you exactly what to study next.
+                Structured JSS1–SS3 lessons, syllabus-aligned practice questions, and timed mock
+                exams — in one app that shows you what to study next.
               </p>
 
               <div className="mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center lg:justify-start">
@@ -179,10 +179,9 @@ export default function LandingPage() {
             <span className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg border border-hairline bg-surface-sunken text-brand">
               <BookOpen className="h-5 w-5" aria-hidden="true" />
             </span>
-            <h3 className="text-h3 text-foreground">The whole curriculum, in order</h3>
+            <h3 className="text-h3 text-foreground">Structured lessons, in order</h3>
             <p className="mt-3 max-w-md text-body text-muted">
-              Structured lessons for every core subject from JSS1 to SS3, written to the Nigerian
-              syllabus and sequenced so each topic builds on the last.
+              Lessons aligned to the Nigerian syllabus, sequenced so each topic builds on the last.
             </p>
             <Link href="/product/learning" className="link mt-5 inline-flex items-center gap-1.5">
               Explore the curriculum
@@ -236,10 +235,10 @@ export default function LandingPage() {
               <span className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg border border-hairline bg-surface-sunken text-brand">
                 <Target className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h3 className="text-h3 text-foreground">Real past questions, real conditions</h3>
+              <h3 className="text-h3 text-foreground">Exam-style practice, CBT layout</h3>
               <p className="mt-3 text-body text-muted">
-                WAEC, NECO and JAMB papers in the CBT layout you'll sit, with worked solutions the
-                moment you submit — not a score and nothing else.
+                WAEC, NECO and JAMB practice in a timed CBT layout, with worked explanations as
+                soon as you submit.
               </p>
               <Link href="/product/practice" className="link mt-5 inline-flex items-center gap-1.5">
                 See how practice works
@@ -264,7 +263,7 @@ export default function LandingPage() {
         <SectionHeading
           eyebrow="How it works"
           title="Three steps, then just keep going"
-          lede="No setup weekend. You can be answering a real past question within two minutes of signing up."
+          lede="No setup weekend. Pick your class or exam and answer your first practice question in under two minutes."
         />
 
         <ol className="mt-14 grid gap-5 md:grid-cols-3">
@@ -283,13 +282,13 @@ export default function LandingPage() {
           <div className="mx-auto max-w-2xl text-center mb-12">
             <span className="badge-accent mx-auto">
               <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-              Leaderboard
+              Progress
             </span>
             <h2 className="mt-6 text-h2 text-foreground sm:text-display">
-              Join thousands of students competing
+              Stay consistent with weekly progress
             </h2>
             <p className="mt-4 text-body-lg text-muted">
-              See where you rank against students across Nigeria preparing for the same exams.
+              Track your streak, XP, and study momentum alongside other students preparing for the same exams.
             </p>
           </div>
           <PublicLeaderboard />
@@ -300,7 +299,7 @@ export default function LandingPage() {
         <SectionHeading
           eyebrow="Pricing"
           title="Less than one textbook a month"
-          lede="Start free, for as long as you like. Upgrade when you want every subject and unlimited practice."
+          lede="Start free, for as long as you like. Upgrade when you want every available subject and unlimited practice."
         />
 
         <div className="mx-auto mt-14 grid max-w-4xl gap-6 md:grid-cols-2">
@@ -314,7 +313,7 @@ export default function LandingPage() {
               </span>
             </p>
             <ul className="mt-8 flex-1 space-y-3.5">
-              {["Access to 2 subjects", "A limited set of practice questions", "Community support"].map(
+              {["Save your class or exam subjects", "Up to 2 timed mocks per week", "Topic practice and progress tracking"].map(
                 (item) => (
                   <li key={item} className="flex items-start gap-3 text-body-sm text-muted">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
@@ -323,7 +322,7 @@ export default function LandingPage() {
                 ),
               )}
             </ul>
-            <Link href="/auth/signup" className="btn-secondary btn-block mt-8">
+            <Link href="/auth/signup" className="btn-secondary btn-block mt-8 min-h-[44px]">
               Get started free
             </Link>
           </div>
@@ -342,9 +341,9 @@ export default function LandingPage() {
             </p>
             <ul className="mt-8 flex-1 space-y-3.5">
               {[
-                "Every subject, JSS1 to SS3",
+                "All available subjects, JSS1 to SS3",
                 "Unlimited WAEC, NECO and JAMB practice",
-                "Full timed mock exams",
+                "Unlimited timed mock exams",
                 "AI tutor and essay grading",
               ].map((item) => (
                 <li key={item} className="flex items-start gap-3 text-body-sm text-ink-300">
@@ -355,7 +354,7 @@ export default function LandingPage() {
             </ul>
             <Link
               href="/auth/signup"
-              className="btn mt-8 w-full bg-accent-400 text-ink-950 hover:bg-accent-300"
+              className="btn mt-8 min-h-[44px] w-full bg-accent-400 text-ink-950 hover:bg-accent-300"
             >
               Upgrade to Pro
             </Link>
@@ -377,8 +376,7 @@ export default function LandingPage() {
             Your exam has a date. Start today.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-body-lg text-ink-300">
-            Sign up free, pick your subjects, and answer your first past question in the next two
-            minutes.
+            Sign up free, pick your subjects, and try your first practice question in minutes.
           </p>
           <div className="mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
             <Link

@@ -12,13 +12,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/product/practice" },
 }
 
-const YEARS = ["2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019"]
+const EXAM_BOARDS = ["JAMB UTME", "WAEC WASSCE", "NECO SSCE"]
 
 const FEATURES = [
   {
     icon: Database,
-    title: "Past questions, by the decade",
-    body: "WAEC, NECO and JAMB papers going back years, tagged to topic and year so you can drill one thing at a time instead of shuffling a whole paper.",
+    title: "Syllabus-aligned practice & CBT drills",
+    body: "Practise exam-style objective questions organised by exam board and subject so you can focus on one topic at a time.",
   },
   {
     icon: ListChecks,
@@ -28,12 +28,12 @@ const FEATURES = [
   {
     icon: Timer,
     title: "Mocks that run on the clock",
-    body: "Full-length papers, correct question count, timer on screen, no pausing. The point is to find out what your pace does to your accuracy.",
+    body: "Timed papers with a live countdown, answer saving, and worked review when you submit. Find out what your pace does to your accuracy.",
   },
   {
     icon: Filter,
     title: "Sessions you build yourself",
-    body: "Filter by subject, topic, year or difficulty. Twenty questions on circle theorems, right now, is two taps away.",
+    body: "Pick your exam board and saved subjects to see which papers are ready right now without affecting your mock allowance.",
   },
 ]
 
@@ -64,21 +64,20 @@ export default function PracticeProductPage() {
               Practise in the format you will sit
             </h1>
             <p className="mt-5 max-w-lg text-body-lg text-muted">
-              Past questions are the most accurate practice material that exists. Ours come with the
-              working shown, and the mock papers run on a clock in a CBT layout — because pace is a
-              separate skill from knowing the answer.
+              Syllabus-aligned practice comes with clear working shown, and timed mocks run on a
+              clock in a CBT layout — because pace is a separate skill from knowing the answer.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="/auth/signup" className="btn-primary btn-lg">
+              <Link href="/auth/signup" className="btn-primary btn-lg min-h-[44px]">
                 Start practising free
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link href="/pricing" className="btn-secondary btn-lg">
+              <Link href="/pricing" className="btn-secondary btn-lg min-h-[44px]">
                 See pricing
               </Link>
             </div>
             <p className="mt-4 text-caption text-subtle">
-              Basic includes daily practice. Unlimited mocks are part of Pro.
+              Basic includes starter practice and up to 2 timed mocks per week. Unlimited mocks are part of Pro.
             </p>
           </div>
 
@@ -123,8 +122,8 @@ export default function PracticeProductPage() {
             </div>
 
             <div className="card-invert absolute -bottom-7 -right-5 hidden p-5 sm:block">
-              <p className="font-display text-h3 text-white">10,000+</p>
-              <p className="text-caption text-ink-400">Past questions</p>
+              <p className="font-display text-h4 text-white">Timed CBT</p>
+              <p className="text-caption text-ink-400">Worked review</p>
             </div>
           </div>
         </div>
@@ -150,22 +149,20 @@ export default function PracticeProductPage() {
         </div>
 
         <div className="card mt-10 p-7">
-          <h3 className="text-h4 text-foreground">Papers in the library</h3>
+          <h3 className="text-h4 text-foreground">Exam tracks supported</h3>
           <p className="mt-2 max-w-prose text-body-sm text-muted">
-            Coverage varies by subject; the core subjects go back furthest.
+            Subject readiness varies by exam board. You can save your chosen subjects at any time,
+            and we show clearly which subjects are ready for full mocks versus still being added.
           </p>
           <ul className="mt-5 flex flex-wrap gap-2">
-            {YEARS.map((year) => (
+            {EXAM_BOARDS.map((board) => (
               <li
-                key={year}
-                className="rounded-md border border-hairline bg-surface-sunken px-3 py-1.5 text-caption font-semibold tabular-nums text-muted"
+                key={board}
+                className="rounded-md border border-hairline bg-surface-sunken px-3 py-1.5 text-caption font-semibold text-muted"
               >
-                {year}
+                {board}
               </li>
             ))}
-            <li className="rounded-md border border-hairline bg-surface-sunken px-3 py-1.5 text-caption font-semibold text-subtle">
-              earlier
-            </li>
           </ul>
         </div>
       </Section>

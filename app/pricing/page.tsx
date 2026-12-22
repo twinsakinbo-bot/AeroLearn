@@ -8,7 +8,7 @@ import { Section, SectionHeading } from "@/components/ui/section"
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "AeroLearn is free to start. Pro is ₦2,500 a month for every subject, unlimited WAEC, NECO and JAMB practice, full mock exams and the AI tutor.",
+    "AeroLearn is free to start. Pro is ₦2,500 a month for expanded subject access, unlimited practice, timed mock exams, and study tools.",
   alternates: { canonical: "/pricing" },
 }
 
@@ -18,9 +18,9 @@ const GROUPS: { heading: string; rows: { feature: string; free: Cell; pro: Cell 
   {
     heading: "Core",
     rows: [
-      { feature: "Curriculum lessons (JSS1–SS3)", free: "2 subjects", pro: "Every subject" },
-      { feature: "Past-question practice", free: "Limited set", pro: "Unlimited" },
-      { feature: "Timed mock exams", free: "1 per week", pro: "Unlimited" },
+      { feature: "Saved subjects & study track", free: "Your chosen subjects", pro: "All available subjects" },
+      { feature: "Practice questions", free: "Starter practice", pro: "Unlimited" },
+      { feature: "Timed mock exams", free: "Up to 2 per week", pro: "Unlimited" },
       { feature: "Offline desktop app", free: true, pro: true },
     ],
   },

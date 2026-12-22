@@ -25,7 +25,7 @@ interface DemoQuestion {
 const FALLBACK_QUESTIONS: DemoQuestion[] = [
   {
     id: "demo-1",
-    subject: "JAMB · Mathematics",
+    subject: "JAMB-style practice · Mathematics",
     question: "If a polynomial p(x) is divided by (x − a), the remainder is…",
     options: ["p(a)", "−p(a)", "a", "0"],
     correct: 0,
@@ -33,7 +33,7 @@ const FALLBACK_QUESTIONS: DemoQuestion[] = [
   },
   {
     id: "demo-2",
-    subject: "WAEC · Chemistry",
+    subject: "WAEC-style practice · Chemistry",
     question: "Which of the following is an inert gas?",
     options: ["Chlorine", "Nitrogen", "Argon", "Oxygen"],
     correct: 2,
@@ -125,7 +125,7 @@ export function EnhancedDemoQuiz() {
           </div>
           <h2 className="mt-4 text-h3 text-foreground">Demo Limit Reached</h2>
           <p className="mt-2 text-body text-muted">
-            You've answered {DEMO_LIMIT} questions. Sign up to continue practicing with thousands more!
+            You've answered {DEMO_LIMIT} questions. Sign up free to save your subjects, track weak topics, and keep practising.
           </p>
 
           <div className="mt-6 rounded-lg border border-hairline bg-surface-sunken p-4">
@@ -153,7 +153,7 @@ export function EnhancedDemoQuiz() {
             </div>
           )}
 
-          <Link href="/auth/signup" className="btn-primary btn-block mt-6">
+          <Link href="/auth/signup" className="btn-primary btn-block mt-6 min-h-[44px]">
             Sign up free to continue
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -171,7 +171,7 @@ export function EnhancedDemoQuiz() {
 
   return (
     <div className="card-glass p-6 sm:p-7">
-      <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <span className="badge-brand">
           <Target className="h-3.5 w-3.5" aria-hidden="true" />
           Demo {answers.length + 1}/{DEMO_LIMIT}
@@ -192,7 +192,7 @@ export function EnhancedDemoQuiz() {
               disabled={answered}
               onClick={() => handleAnswer(i)}
               className={cn(
-                "flex w-full items-center justify-between gap-3 rounded-lg border px-4 py-3",
+                "flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg border px-4 py-3",
                 "text-left text-body-sm font-medium transition-colors duration-150",
                 !answered &&
                   "border-hairline bg-surface text-foreground hover:border-accent/50 hover:bg-surface-hover",
@@ -220,7 +220,7 @@ export function EnhancedDemoQuiz() {
             <strong className="mb-1 block text-foreground">Explanation</strong>
             {question.explanation}
           </div>
-          <button type="button" onClick={nextQuestion} className="btn-secondary btn-block mt-3">
+          <button type="button" onClick={nextQuestion} className="btn-secondary btn-block mt-3 min-h-[44px]">
             Next question
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -1,91 +1,83 @@
 "use client"
 
-import { Trophy, Flame, Target } from "lucide-react"
+import { Trophy, Flame, Target, Clock } from "lucide-react"
 import Link from "next/link"
 
-interface LeaderboardEntry {
-  rank: number
-  name: string
-  points: number
-  streak: number
-  school?: string
+interface ProgressMilestone {
+  label: string
+  detail: string
+  metric: string
+  icon: "target" | "flame" | "clock"
 }
 
-// Mock data - replace with real Supabase query
-const MOCK_LEADERS: LeaderboardEntry[] = [
-  { rank: 1, name: "Chioma A.", points: 12847, streak: 42, school: "Queens College" },
-  { rank: 2, name: "David O.", points: 11923, streak: 38, school: "Kings College" },
-  { rank: 3, name: "Blessing E.", points: 10456, streak: 31, school: "Federal Gov. College" },
-  { rank: 4, name: "Emmanuel C.", points: 9821, streak: 29 },
-  { rank: 5, name: "Fatima M.", points: 9214, streak: 27 },
-  { rank: 6, name: "Chukwuma N.", points: 8967, streak: 25 },
-  { rank: 7, name: "Aisha K.", points: 8543, streak: 24 },
-  { rank: 8, name: "Peter I.", points: 8201, streak: 22 },
-  { rank: 9, name: "Grace U.", points: 7988, streak: 21 },
-  { rank: 10, name: "Samuel T.", points: 7654, streak: 19 },
+const SAMPLE_MILESTONES: ProgressMilestone[] = [
+  {
+    label: "Daily study streak",
+    detail: "Build momentum one short topic at a time",
+    metric: "Example: 7 days",
+    icon: "flame",
+  },
+  {
+    label: "Topic quick checks",
+    detail: "See accuracy improve across your saved subjects",
+    metric: "Example: 120 XP",
+    icon: "target",
+  },
+  {
+    label: "Weekly timed mocks",
+    detail: "Basic includes up to 2 timed mocks each week",
+    metric: "2 / week",
+    icon: "clock",
+  },
 ]
 
 export function PublicLeaderboard() {
   return (
     <div className="card-glass overflow-hidden p-6 sm:p-8">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-h3 text-foreground">Top Students This Week</h3>
+          <span className="badge-neutral mb-2">Sample preview</span>
+          <h3 className="text-h3 text-foreground">Weekly Study Progress</h3>
           <p className="mt-1 text-caption text-muted">
-            Join <strong className="text-foreground">2,847</strong> students competing right now
+            Your streaks, XP, and mock readiness update automatically as you study.
           </p>
         </div>
-        <Trophy className="h-8 w-8 text-warn" aria-hidden="true" />
+        <Trophy className="h-8 w-8 shrink-0 text-warn" aria-hidden="true" />
       </div>
 
-      <div className="space-y-2">
-        {MOCK_LEADERS.slice(0, 5).map((entry) => (
+      <div className="space-y-2.5">
+        {SAMPLE_MILESTONES.map((item) => (
           <div
-            key={entry.rank}
-            className="flex items-center gap-4 rounded-lg border border-hairline bg-surface px-4 py-3 transition-colors hover:bg-surface-hover"
+            key={item.label}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface px-4 py-3.5 transition-colors hover:bg-surface-hover"
           >
-            <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                entry.rank === 1
-                  ? "bg-gradient-to-br from-warn to-accent text-white"
-                  : entry.rank === 2
-                  ? "bg-accent/20 text-accent"
-                  : entry.rank === 3
-                  ? "bg-warn/20 text-warn"
-                  : "bg-surface-sunken text-muted"
-              }`}
-            >
-              {entry.rank}
+            <div className="flex min-w-[12rem] flex-1 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-brand">
+                {item.icon === "flame" ? (
+                  <Flame className="h-4 w-4 text-warn" aria-hidden="true" />
+                ) : item.icon === "clock" ? (
+                  <Clock className="h-4 w-4 text-brand" aria-hidden="true" />
+                ) : (
+                  <Target className="h-4 w-4 text-accent" aria-hidden="true" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-body-sm font-semibold text-foreground">{item.label}</p>
+                <p className="text-xs text-muted">{item.detail}</p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-md bg-surface-sunken px-2.5 py-1 text-caption font-semibold text-foreground tabular-nums">
+              {item.metric}
             </span>
-            <div className="flex-1">
-              <p className="text-body-sm font-semibold text-foreground">{entry.name}</p>
-              {entry.school && (
-                <p className="text-xs text-muted">{entry.school}</p>
-              )}
-            </div>
-            <div className="flex items-center gap-4 text-right">
-              <div>
-                <div className="flex items-center gap-1.5 text-body-sm font-semibold text-foreground">
-                  <Target className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-                  {entry.points.toLocaleString()}
-                </div>
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5 text-body-sm font-semibold text-warn">
-                  <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                  {entry.streak}
-                </div>
-              </div>
-            </div>
           </div>
         ))}
       </div>
 
       <Link
         href="/auth/signup"
-        className="btn-secondary btn-block mt-6"
+        className="btn-secondary btn-block mt-6 min-h-[44px]"
       >
-        Join the leaderboard
+        Start tracking your progress
       </Link>
     </div>
   )
