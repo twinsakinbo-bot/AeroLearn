@@ -24,7 +24,7 @@ const KINDS = [
   },
   {
     label: "Preferences — functional",
-    body: "Your theme (light or night study) and whether the sidebar is collapsed are kept in your browser's local storage, so the app looks the same each time you return.",
+    body: "Your theme (light or night study), whether the sidebar is collapsed, and whether you dismissed the January 2027 policy update notice are kept in your browser's local storage, so the app looks the same each time you return.",
   },
   {
     label: "Site files — functional",
@@ -37,8 +37,10 @@ export default function CookiePolicyPage() {
     <LegalShell
       title="Cookie policy"
       lede="Essential cookies keep you signed in. Remembering account details for quicker sign-in is optional and off unless you allow it."
-      updated="19 December 2026"
-      isoUpdated="2026-12-19"
+      updated="22 December 2026"
+      isoUpdated="2026-12-22"
+      effectiveDate="1 January 2027"
+      isoEffectiveDate="2027-01-01"
       current="/legal/cookies"
     >
       <CookiePreferenceSettings />

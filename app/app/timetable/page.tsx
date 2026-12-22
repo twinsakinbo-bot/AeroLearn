@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from "react"
 import { auth, onAuthStateChanged } from "@/lib/auth"
 import { db, doc, getDoc, updateDoc } from "@/lib/db"
-import { CalendarDays, CheckCircle2, Clock, Loader2, Wand2 } from "lucide-react"
+import { CalendarDays, CalendarPlus, CheckCircle2, Clock, Download, ExternalLink, Loader2, Wand2 } from "lucide-react"
 
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
+import { buildGoogleCalendarSlotUrl, buildTimetableIcs } from "@/lib/timetable-calendar"
 import { cn } from "@/lib/utils"
 
 /**
@@ -155,6 +156,20 @@ export default function TimetablePage() {
     }
   }
 
+  const downloadIcs = () => {
+    if (timetable.length === 0) return
+    const ics = buildTimetableIcs(timetable, { examDate: examDate || null })
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = "aerolearn-study-timetable.ics"
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   if (loading) return <LoadingState full text="Loading your timetable…" />
 
   return (
@@ -244,6 +259,37 @@ export default function TimetablePage() {
         />
       ) : (
         <>
+          <section className="card mb-6 flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+            <div className="min-w-0 flex-1">
+              <p className="text-body-sm font-semibold text-foreground">
+                Add to Apple Calendar or Google Calendar
+              </p>
+              <p className="mt-0.5 text-caption text-muted">
+                Download the weekly calendar file (.ics) with 15-minute reminders—Apple Calendar opens
+                it directly, or import it into Google Calendar. You can also add individual slots below.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={downloadIcs}
+                className="btn-secondary min-h-[44px]"
+              >
+                <Download size={16} aria-hidden="true" />
+                Apple &amp; Google (.ics)
+              </button>
+              <a
+                href="https://calendar.google.com/calendar/u/0/r/settings/export"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary min-h-[44px]"
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                Google Calendar import
+              </a>
+            </div>
+          </section>
+
           {/* Phones get one card per day; the grid needs more width than they have. */}
           <div className="space-y-4 md:hidden">
             {DAYS.map((day) => {
@@ -256,21 +302,36 @@ export default function TimetablePage() {
                 <section key={day} className="card p-4">
                   <h2 className="mb-3 text-body-sm font-semibold text-foreground">{day}</h2>
                   <ul className="space-y-2">
-                    {daySlots.map((slot, index) => (
-                      <li key={`${slot.time}-${index}`} className="flex items-center gap-3">
-                        <span className="w-20 shrink-0 text-caption font-medium tabular-nums text-muted">
-                          {slot.time}
-                        </span>
-                        <span
-                          className={cn(
-                            "flex-1 rounded-lg border px-3 py-2 text-caption font-semibold",
-                            SLOT_TONES[toneIndex.get(slot.subject) ?? SLOT_TONES.length - 1],
+                    {daySlots.map((slot, index) => {
+                      const googleUrl = buildGoogleCalendarSlotUrl(slot, { examDate: examDate || null })
+                      return (
+                        <li key={`${slot.time}-${index}`} className="flex items-center gap-2.5">
+                          <span className="w-20 shrink-0 text-caption font-medium tabular-nums text-muted">
+                            {slot.time}
+                          </span>
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 truncate rounded-lg border px-3 py-2 text-caption font-semibold",
+                              SLOT_TONES[toneIndex.get(slot.subject) ?? SLOT_TONES.length - 1],
+                            )}
+                          >
+                            {slot.subject}
+                          </span>
+                          {googleUrl && (
+                            <a
+                              href={googleUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Add ${slot.subject} (${day} ${slot.time}) to Google Calendar`}
+                              aria-label={`Add ${slot.subject} on ${day} at ${slot.time} to Google Calendar`}
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+                            >
+                              <CalendarPlus size={15} aria-hidden="true" />
+                            </a>
                           )}
-                        >
-                          {slot.subject}
-                        </span>
-                      </li>
-                    ))}
+                        </li>
+                      )
+                    })}
                   </ul>
                 </section>
               )
@@ -314,17 +375,35 @@ export default function TimetablePage() {
                     </th>
                     {DAYS.map((day) => {
                       const slot = timetable.find((s) => s.day === day && s.time === time)
+                      const googleUrl = slot
+                        ? buildGoogleCalendarSlotUrl(slot, { examDate: examDate || null })
+                        : null
                       return (
                         <td key={day} className="p-1.5 align-middle">
                           {slot ? (
-                            <span
-                              className={cn(
-                                "flex min-h-[2.75rem] items-center justify-center rounded-lg border px-2 py-1.5 text-center text-[11px] font-semibold leading-tight",
-                                SLOT_TONES[toneIndex.get(slot.subject) ?? SLOT_TONES.length - 1],
-                              )}
-                            >
-                              {slot.subject}
-                            </span>
+                            googleUrl ? (
+                              <a
+                                href={googleUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Add ${slot.subject} (${day} ${slot.time}) to Google Calendar`}
+                                className={cn(
+                                  "flex min-h-[2.75rem] items-center justify-center rounded-lg border px-2 py-1.5 text-center text-[11px] font-semibold leading-tight transition-opacity hover:opacity-85",
+                                  SLOT_TONES[toneIndex.get(slot.subject) ?? SLOT_TONES.length - 1],
+                                )}
+                              >
+                                {slot.subject}
+                              </a>
+                            ) : (
+                              <span
+                                className={cn(
+                                  "flex min-h-[2.75rem] items-center justify-center rounded-lg border px-2 py-1.5 text-center text-[11px] font-semibold leading-tight",
+                                  SLOT_TONES[toneIndex.get(slot.subject) ?? SLOT_TONES.length - 1],
+                                )}
+                              >
+                                {slot.subject}
+                              </span>
+                            )
                           ) : (
                             <span className="sr-only">Free</span>
                           )}

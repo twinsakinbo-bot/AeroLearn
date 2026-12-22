@@ -16,8 +16,10 @@ export default function PrivacyPolicyPage() {
     <LegalShell
       title="Privacy policy"
       lede="What we collect, why we collect it, who processes it on our behalf, how long we keep it, and what you can ask us to delete."
-      updated="4 September 2026"
-      isoUpdated="2026-09-04"
+      updated="22 December 2026"
+      isoUpdated="2026-12-22"
+      effectiveDate="1 January 2027"
+      isoEffectiveDate="2027-01-01"
       current="/legal/privacy"
     >
       <section>
@@ -114,7 +116,10 @@ export default function PrivacyPolicyPage() {
           We do <strong>not</strong> request access to Gmail, Google Drive, Contacts, Calendar,
           Photos, Classroom or any other Google service, and we do not request any scope that Google
           classifies as sensitive or restricted. Signing in with Google gives AeroLearn no ability to
-          read, send or modify anything in your Google Account.
+          read, send or modify anything in your Google Account. When you export your study timetable
+          to Apple Calendar or Google Calendar, the calendar file (<code>.ics</code>) or pre-filled
+          calendar link is generated locally in your browser—AeroLearn never reads or edits your
+          external calendar.
         </p>
         <p>
           <strong>Limited Use.</strong> AeroLearn&rsquo;s use of information received from Google APIs

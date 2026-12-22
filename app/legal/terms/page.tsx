@@ -14,8 +14,10 @@ export default function TermsPage() {
     <LegalShell
       title="Terms of service"
       lede="The agreement between you and AeroLearn Technologies Ltd. when you use the platform."
-      updated="19 August 2026"
-      isoUpdated="2026-08-19"
+      updated="22 December 2026"
+      isoUpdated="2026-12-22"
+      effectiveDate="1 January 2027"
+      isoEffectiveDate="2027-01-01"
       current="/legal/terms"
     >
       <section>
@@ -23,7 +25,8 @@ export default function TermsPage() {
         <p>
           By accessing or using AeroLearn (&ldquo;the Service&rdquo;) you agree to be bound by these
           terms. If you do not agree with any part of them, you may not use the Service. If you are
-          under 18, a parent or guardian must read and agree to them on your behalf.
+          under 18, a parent or guardian must read and agree to them on your behalf. These updated
+          terms take effect on <strong>1 January 2027</strong>.
         </p>
       </section>
 
@@ -31,16 +34,23 @@ export default function TermsPage() {
         <h2>2. What the Service is</h2>
         <p>
           AeroLearn is an online learning platform for Nigerian secondary school students (JSS1 to
-          SS3). It provides:
+          SS3) and exam-prep learners. It provides:
         </p>
         <ul>
-          <li>Lessons and learning material aligned with the WAEC, NECO and JAMB syllabi</li>
-          <li>Practice questions and mock examinations</li>
-          <li>Progress tracking and gamification — XP, streaks and leaderboards</li>
-          <li>A virtual store for spending earned rewards</li>
-          <li>Community features, including leaderboards</li>
+          <li>Curriculum-aligned lessons and topic practice for your selected class and subjects</li>
+          <li>Timed mock examinations (up to 2 free mocks per week on Basic; unlimited on Pro)</li>
+          <li>AI-assisted tutoring, explanations, and clearly labelled AI-generated practice</li>
+          <li>Weekly study timetables with optional Apple Calendar and Google Calendar export</li>
+          <li>Progress tracking, weak-topic guidance, XP, streaks, and optional community features</li>
           <li>A paid Pro plan with additional features</li>
         </ul>
+        <p>
+          <strong>AI-assisted learning notice:</strong> AI-generated lessons, practice questions,
+          and explanations are study aids created and checked with automated quality prompts to
+          support learning. They are <strong>not</strong> official WAEC, NECO, JAMB, or BECE exam
+          papers, official grades, or a substitute for classroom instruction. Please report any error
+          you spot so we can correct it.
+        </p>
       </section>
 
       <section>
@@ -49,7 +59,7 @@ export default function TermsPage() {
         <ul>
           <li>Give accurate and truthful information when registering</li>
           <li>Keep your login details private</li>
-          <li>Be a student currently enrolled in JSS1 through SS3</li>
+          <li>Be a student or self-learner using the platform for personal study</li>
           <li>Not create more than one account for yourself</li>
           <li>Tell us immediately if you suspect someone else has access to your account</li>
         </ul>

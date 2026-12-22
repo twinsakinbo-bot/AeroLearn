@@ -14,8 +14,10 @@ export default function RefundPolicyPage() {
     <LegalShell
       title="Refund policy"
       lede="Read this before you pay. Submitting a payment receipt means you accept the terms below."
-      updated="19 August 2026"
-      isoUpdated="2026-08-19"
+      updated="22 December 2026"
+      isoUpdated="2026-12-22"
+      effectiveDate="1 January 2027"
+      isoEffectiveDate="2027-01-01"
       current="/legal/refunds"
     >
       <section>

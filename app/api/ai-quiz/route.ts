@@ -56,9 +56,11 @@ const ROW_KEYS = ["questions", "quiz", "items", "data", "results"]
 const cap = (value: unknown, limit: number) => String(value ?? "").trim().slice(0, limit)
 
 const SYSTEM =
-  "You are an examiner writing multiple-choice questions for Nigerian secondary " +
-  "school students. You reply with one JSON object and nothing else: no markdown " +
-  "fence, no explanation before or after it."
+  "You are an experienced Nigerian secondary school subject teacher writing original, " +
+  "curriculum-aligned multiple-choice practice questions (NERDC JSS 1–SS 3). " +
+  "Write original curriculum practice questions—never claim they are official WAEC, NECO, JAMB, or BECE past papers. " +
+  "Independently verify every calculation, fact, and option so exactly one option (A–D) is unambiguously correct. " +
+  "Reply with one JSON object and nothing else: no markdown fence, no prose before or after it."
 
 type QuizQuestion = {
   id: string
@@ -108,19 +110,22 @@ function buildPrompt(input: {
   difficulty: string
 }): string {
   const { count, subject, exam, classLevel, difficulty } = input
+  const curriculumAnchor = classLevel
+    ? `Nigerian ${classLevel} ${subject} curriculum (NERDC)`
+    : `Nigerian secondary school ${subject} curriculum (${exam || "SS1–SS3"})`
 
   return [
-    `Write ${count} multiple-choice question${count === 1 ? "" : "s"}.`,
+    `Write ${count} original curriculum practice multiple-choice question${count === 1 ? "" : "s"}.`,
     `Subject: ${subject}`,
-    `Target exam: ${exam}`,
+    `Curriculum anchor: ${curriculumAnchor}`,
     classLevel ? `Class level: ${classLevel}` : "",
     difficulty ? `Difficulty: ${difficulty}` : "",
     "",
     "Rules:",
-    `1. Match the ${classLevel || "senior secondary"} syllabus for ${exam}.`,
-    '2. Exactly four options, keyed "A" to "D". Exactly one is correct.',
-    '3. "correctAnswer" is the letter of the correct option.',
-    "4. Keep each explanation to one or two sentences.",
+    `1. Stick strictly to topics taught in the ${curriculumAnchor}. Do not pull in out-of-level exam topics or claim these are official WAEC/JAMB/NECO past questions.`,
+    '2. Provide exactly four distinct options keyed "A" to "D", with exactly one unambiguous correct answer.',
+    '3. Double-check every calculation or factual step before setting "correctAnswer" to the matching letter.',
+    "4. Write a clear 1–2 sentence explanation showing why the correct option works.",
     "5. Reply with this JSON object and nothing else:",
     "",
     JSON.stringify(

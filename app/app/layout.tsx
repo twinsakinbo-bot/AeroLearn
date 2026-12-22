@@ -28,6 +28,7 @@ import {
 import { BottomNav } from "@/components/ui/bottom-nav"
 import { Logo } from "@/components/ui/logo"
 import { getNavGroupsForLearner, isNavActive, type NavGroup } from "@/components/ui/nav-config"
+import { PolicyUpdateBanner } from "@/components/ui/policy-update-banner"
 import { useTheme } from "@/components/ui/theme-provider"
 import { Tooltip } from "@/components/ui/tooltip"
 import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
@@ -681,6 +682,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <div className="mx-auto w-full max-w-content flex-1 p-4 pb-24 sm:p-6 md:pb-8 lg:p-8">
+          <PolicyUpdateBanner />
           {children}
         </div>
       </main>
