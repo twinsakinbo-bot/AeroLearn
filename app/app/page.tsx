@@ -257,12 +257,17 @@ export default function DashboardPage() {
       {journeyFlags.isJss3JuniorTrack && normalized.juniorExitPrep && (
         <div
           role="status"
-          className="rounded-xl border border-brand/25 bg-brand/[0.05] px-5 py-4 text-body-sm text-foreground"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand/[0.05] px-5 py-4 text-body-sm text-foreground"
         >
-          <p className="font-bold">BECE / Junior WAEC prep</p>
-          <p className="mt-1 text-muted">
-            Keep revising with your JSS 3 class lessons and topic practice. Junior exit mock exams are not ready yet, so senior WAEC, NECO, and JAMB mocks stay hidden.
-          </p>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">BECE / Junior WAEC prep</p>
+            <p className="mt-1 text-muted">
+              Revise your JSS 3 class lessons and topic practice, or take a timed BECE mock (senior WAEC, NECO, and JAMB mocks stay hidden).
+            </p>
+          </div>
+          <Link href="/app/mock-exams" className="btn-secondary min-h-[44px] shrink-0">
+            Open BECE mock
+          </Link>
         </div>
       )}
 

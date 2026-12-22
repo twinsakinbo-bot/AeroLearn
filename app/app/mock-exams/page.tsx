@@ -438,8 +438,9 @@ export default function MockExamsPage() {
     })
   }
 
-  const start = async () => {
+  const start = async (overrideExamType?: string) => {
     if (!uid || selectedSubjects.length === 0) return
+    const activeExamType = overrideExamType ?? examType
 
     if (!subscription?.isPro) {
       const weeklyUsage = getLegacyWeeklyMockUsage(userProfile)
@@ -461,7 +462,7 @@ export default function MockExamsPage() {
         const q = query(
           collection(db, "practiceQuestions"),
           where("subject", "==", subject),
-          where("exam", "==", examType),
+          where("exam", "==", activeExamType),
         )
         const snapshot = await getDocs(q)
         const subjectQuestions = snapshot.docs
@@ -477,9 +478,9 @@ export default function MockExamsPage() {
            point at the thing that does work. */
         setBanner({
           tone: "error",
-          text: `No ${examType} questions have been imported for ${
+          text: `No ${activeExamType} questions have been imported for ${
             selectedSubjects.length === 1 ? selectedSubjects[0] : "those subjects"
-          } yet. Try other subjects, or use AI practice, which covers the same syllabus.`,
+          } yet. Try other subjects, or use Curriculum practice, which covers the same syllabus.`,
         })
         setFetching(false)
         return
@@ -982,32 +983,101 @@ export default function MockExamsPage() {
         </div>
       )}
 
-      <div className={showLegacyMockSetup ? "mb-8" : ""}>
-        <MockSubjectPicker
-          eligibility={availability?.eligibility ?? null}
-          activeBoard={availability?.activeBoard ?? null}
-          onBoardChange={(board) => void checkAvailability(board)}
-          match={availability?.match ?? null}
-          savedSubjects={
-            availability?.savedSubjects ??
-            (Array.isArray(userProfile?.subjects) ? userProfile.subjects : [])
-          }
-          loading={availabilityLoading}
-          requestError={availabilityError}
-          onRetry={() => void checkAvailability(availability?.activeBoard ?? undefined)}
-          weeklyAllowance={{
-            remaining: stagedQuota ? stagedQuota.remaining : 2,
-            limit: stagedQuota ? stagedQuota.limit : 2,
-            isPro: stagedQuota ? stagedQuota.isPro : Boolean(subscription?.isPro),
-            isSimulated: !stagedQuota,
-          }}
-          primaryActionLabel={stagedAvailable ? "Start sample timed mock" : undefined}
-          primaryActionBusy={stagedBusy}
-          onPrimaryAction={stagedAvailable ? (evalResult) => void startStagedSitting(evalResult) : undefined}
-        />
-      </div>
+      {journeyFlags?.isJss3JuniorTrack && journeyFlags.canAccessMockExamsRoute ? (
+        <section className="card mb-8 p-5 sm:p-6" aria-labelledby="bece-mock-heading">
+          <p className="text-caption font-bold uppercase tracking-wide text-brand">
+            JSS 3 · Junior Exit Prep
+          </p>
+          <h2 id="bece-mock-heading" className="mt-1 text-h3 font-bold text-foreground">
+            BECE / Junior WAEC timed mock
+          </h2>
+          <p className="mt-1 text-body-sm text-muted">
+            Choose up to {SUBJECT_CAP} of your JSS 3 subjects for a timed BECE paper. Senior JAMB, WAEC, and NECO boards stay hidden for JSS 3.
+          </p>
 
-      {showLegacyMockSetup && stagedAvailable && submittedStagedHistory.length > 0 && (
+          <div className="mt-5 border-t border-hairline pt-5">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <label className="field-label">
+                Select JSS 3 subjects{" "}
+                <span className="text-accent">({selectedSubjects.length}/{SUBJECT_CAP})</span>
+              </label>
+              {selectedSubjects.length === 0 && (
+                <span className="text-caption font-semibold text-danger">Pick at least one</span>
+              )}
+            </div>
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+              {(normalizedProfile?.subjects.length ? normalizedProfile.subjects : SUBJECTS).map((subject) => {
+                const chosen = selectedSubjects.includes(subject)
+                return (
+                  <li key={subject}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExamType("BECE")
+                        toggleSubject(subject)
+                      }}
+                      className={cn(
+                        "flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border p-3 text-left text-body-sm font-medium transition-colors",
+                        chosen
+                          ? "border-accent/40 bg-accent/[0.06] text-accent"
+                          : "border-hairline text-muted hover:bg-surface-hover hover:text-foreground",
+                      )}
+                    >
+                      <span className="truncate">{subject}</span>
+                      {chosen && <Check size={14} className="shrink-0" aria-hidden="true" />}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setExamType("BECE")
+                void start("BECE")
+              }}
+              disabled={selectedSubjects.length === 0 || fetching}
+              className="btn-primary min-h-[44px]"
+            >
+              {fetching && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {fetching ? "Loading BECE paper…" : "Start BECE timed mock"}
+            </button>
+            <Link href="/app/practice" className="btn-secondary min-h-[44px]">
+              Open JSS 3 curriculum practice
+            </Link>
+          </div>
+        </section>
+      ) : (
+        <div className={showLegacyMockSetup ? "mb-8" : ""}>
+          <MockSubjectPicker
+            eligibility={availability?.eligibility ?? null}
+            activeBoard={availability?.activeBoard ?? null}
+            onBoardChange={(board) => void checkAvailability(board)}
+            match={availability?.match ?? null}
+            savedSubjects={
+              availability?.savedSubjects ??
+              (Array.isArray(userProfile?.subjects) ? userProfile.subjects : [])
+            }
+            loading={availabilityLoading}
+            requestError={availabilityError}
+            onRetry={() => void checkAvailability(availability?.activeBoard ?? undefined)}
+            weeklyAllowance={{
+              remaining: stagedQuota ? stagedQuota.remaining : getLegacyWeeklyMockUsage(userProfile).remaining,
+              limit: stagedQuota ? stagedQuota.limit : getLegacyWeeklyMockUsage(userProfile).limit,
+              isPro: stagedQuota ? stagedQuota.isPro : Boolean(subscription?.isPro),
+              isSimulated: !stagedQuota,
+            }}
+            primaryActionLabel={stagedAvailable ? "Start sample timed mock" : undefined}
+            primaryActionBusy={stagedBusy}
+            onPrimaryAction={stagedAvailable ? (evalResult) => void startStagedSitting(evalResult) : undefined}
+          />
+        </div>
+      )}
+
+      {showLegacyMockSetup && !journeyFlags?.isJss3JuniorTrack && stagedAvailable && submittedStagedHistory.length > 0 && (
         <section className="card mb-8 p-5 sm:p-6" aria-labelledby="saved-mock-results-heading">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 id="saved-mock-results-heading" className="text-h4 font-bold text-foreground">
@@ -1044,7 +1114,7 @@ export default function MockExamsPage() {
         </section>
       )}
 
-      {showLegacyMockSetup && !stagedAvailable && (
+      {showLegacyMockSetup && !journeyFlags?.isJss3JuniorTrack && !stagedAvailable && (
       <div className="card p-5 sm:p-6">
         <p className="mb-4 text-caption font-bold uppercase tracking-wide text-subtle">
           Legacy practice-bank mock setup (unchanged)
@@ -1113,7 +1183,7 @@ export default function MockExamsPage() {
 
         <button
           type="button"
-          onClick={start}
+          onClick={() => void start()}
           disabled={selectedSubjects.length === 0 || fetching || bankEmpty === true}
           className="btn-primary mt-6 w-full sm:w-auto"
         >

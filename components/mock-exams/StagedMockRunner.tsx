@@ -23,6 +23,7 @@ import type {
 } from "@/lib/mock-sitting-engine"
 import type { OptionKey } from "@/lib/mock-sitting-fixtures"
 import { cn } from "@/lib/utils"
+import { ReportMistakeButton } from "@/components/ui/report-mistake-button"
 
 const OPTION_LETTERS: readonly OptionKey[] = ["a", "b", "c", "d"]
 
@@ -213,6 +214,15 @@ export function StagedMockRunner({
                 <div className="rounded-lg bg-surface-sunken p-3 text-caption leading-relaxed text-muted">
                   <strong className="text-foreground">Worked explanation:</strong>{" "}
                   {item.explanation}
+                </div>
+                <div className="pt-1">
+                  <ReportMistakeButton
+                    contentType="mock_question"
+                    contentId={item.id}
+                    subject={item.subjectLabel}
+                    contextLabel={`Q${idx + 1} · ${item.subjectLabel}`}
+                    compact
+                  />
                 </div>
               </li>
             ))}

@@ -22,6 +22,7 @@ import { AiChatBox } from "@/components/learn/AiChatBox"
 import { FlashcardDeck } from "@/components/learn/FlashcardDeck"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
+import { ReportMistakeButton } from "@/components/ui/report-mistake-button"
 import type { Lesson } from "@/lib/types/lesson"
 import { richText } from "@/lib/rich-text"
 import { cn } from "@/lib/utils"
@@ -240,6 +241,20 @@ export default function LessonViewPage() {
           </button>
         }
       />
+
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-surface-sunken px-4 py-2.5">
+        <span className="text-caption font-medium text-muted">
+          AI-assisted curriculum lesson ({lesson.classLevel}) · Spot a calculation or wording slip? Flag it below.
+        </span>
+        <ReportMistakeButton
+          contentType="lesson"
+          contentId={lesson.id || id}
+          subject={lesson.subject}
+          classLevel={lesson.classLevel}
+          contextLabel={lesson.topicTitle}
+          compact
+        />
+      </div>
 
       {cardsError && (
         <p

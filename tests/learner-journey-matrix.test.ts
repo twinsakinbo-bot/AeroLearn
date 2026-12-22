@@ -52,7 +52,7 @@ test("learner journey matrix enforces nav, route, class-feed, and board rules fo
     {
       name: "JSS 3 with BECE + malformed WAEC board clamped",
       raw: { learningMode: "school", classLevel: "JSS 3", juniorExitPrep: true, examBoards: ["WAEC"], subjects: ["Basic Science"], onboardingCompleted: true },
-      showMock: false,
+      showMock: true,
       classFeed: true,
       examOnly: false,
       jss3: true,

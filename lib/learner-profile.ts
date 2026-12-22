@@ -168,14 +168,15 @@ export function normalizeLearnerProfile(
 export function getLearnerJourneyFlags(profile: NormalizedLearnerProfile): LearnerJourneyFlags {
   if (profile.learningMode === "school") {
     if (profile.classLevel === "JSS 3") {
+      const beceEnabled = profile.juniorExitPrep
       return {
-        showMockExamsNav: false,
-        canAccessMockExamsRoute: false,
+        showMockExamsNav: beceEnabled,
+        canAccessMockExamsRoute: beceEnabled,
         showClassWorkFeed: true,
         isExamOnlyTrack: false,
         isJss3JuniorTrack: true,
         eligibleMockBoards: [],
-        routeGuardReason: "jss3_bece_pending",
+        routeGuardReason: beceEnabled ? "eligible" : "jss3_bece_pending",
       }
     }
 

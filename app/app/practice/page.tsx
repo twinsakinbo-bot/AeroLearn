@@ -10,6 +10,7 @@ import { Check, ChevronRight, Loader2, Trophy, X, Zap } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
+import { ReportMistakeButton } from "@/components/ui/report-mistake-button"
 import { SUBJECTS, type Subject } from "@/lib/constants"
 import {
   correctLetterOf,
@@ -304,9 +305,9 @@ export default function PracticePage() {
     return (
       <div className="animate-fade-in">
         <PageHeader
-          eyebrow="Practice"
-          title="AI-generated quizzes"
-          subtitle="Pick a subject and difficulty, and get a timed set of questions drawn from the exam syllabus."
+          eyebrow="Curriculum practice"
+          title="Subject curriculum practice"
+          subtitle="Pick any subject from your class curriculum (JSS 1–SS 3) for AI-generated practice with worked explanations—not official WAEC or JAMB past papers."
         />
 
         {banner && (
@@ -352,9 +353,9 @@ export default function PracticePage() {
     return (
       <div className="animate-fade-in">
         <PageHeader
-          eyebrow="Practice"
+          eyebrow="Curriculum practice"
           title="Quiz complete"
-          subtitle={`${quiz.subject} · ${quiz.exam} · ${quiz.difficulty}`}
+          subtitle={`${quiz.subject} · ${classLevel || quiz.exam} · ${quiz.difficulty} · AI-generated practice`}
           onBack={reset}
           backLabel="Back to setup"
         />
@@ -420,6 +421,10 @@ export default function PracticePage() {
       </header>
 
       <div className="mx-auto max-w-3xl">
+        <p className="mb-3 text-center text-caption font-semibold text-subtle">
+          AI-generated curriculum practice · {quiz.subject}
+          {classLevel ? ` (${classLevel})` : ""}
+        </p>
         <h1 className="mb-8 text-center text-h2 font-semibold leading-snug text-foreground">
           {richText(questionText(question))}
         </h1>
@@ -455,12 +460,23 @@ export default function PracticePage() {
           })}
         </ul>
 
-        {marked && question.explanation && (
-          <div className="card p-4 mt-6 border-accent/30 bg-accent/[0.04]">
-            <p className="text-body-sm text-muted">
-              <strong className="font-semibold text-foreground">Why:</strong>{" "}
-              {richText(question.explanation)}
-            </p>
+        {marked && (
+          <div className="card p-4 mt-6 border-accent/30 bg-accent/[0.04] space-y-3">
+            {question.explanation && (
+              <p className="text-body-sm text-muted">
+                <strong className="font-semibold text-foreground">Why:</strong>{" "}
+                {richText(question.explanation)}
+              </p>
+            )}
+            <ReportMistakeButton
+              key={`${quiz.id}-${index}`}
+              contentType="practice_question"
+              contentId={`${quiz.id}-q${index + 1}`}
+              subject={quiz.subject}
+              classLevel={classLevel || null}
+              contextLabel={`Q${index + 1} · ${quiz.subject}`}
+              compact
+            />
           </div>
         )}
       </div>
