@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { calendarHeaders, calendarProfileIcs, hashCalendarKey, mintCalendarKey } from "../lib/timetable-calendar-link"
+import { calendarHeaders, calendarProfileIcs, hashCalendarKey, mintCalendarKey, verifiedCalendarOrigin } from "../lib/timetable-calendar-link"
 
 const calendar_id = "12345678-abcd-4567-8901-123456789abc"
 const saved = {
@@ -46,4 +46,22 @@ test("empty schedules are valid but malformed schedules are distinct", () => {
   assert.equal(calendarProfileIcs({ ...saved, timetable: [{ subject: "Fixture Name", day: "Monday", time: "3:00 PM", duration: 1 }] }, subjects), null)
   assert.match(calendarHeaders["Cache-Control"], /no-store/)
   assert.equal(calendarHeaders["Referrer-Policy"], "no-referrer")
+})
+
+test("the direct browser origin stays valid when Next rewrites the URL hostname to localhost", () => {
+  const req = new Request("http://localhost:3583/api/timetable-calendar", {
+    headers: { host: "127.0.0.1:3583", origin: "http://127.0.0.1:3583", "x-forwarded-proto": "https" },
+  })
+  assert.equal(verifiedCalendarOrigin(req, false), "http://127.0.0.1:3583")
+})
+
+test("Vercel uses the visible HTTPS host and rejects cross-origin or mismatched HTTPS port", () => {
+  const request = (origin: string, protocol = "https") => new Request("http://localhost:3000/api/timetable-calendar", {
+    headers: { host: "aerolearn.name.ng", origin, "x-forwarded-proto": protocol, "x-forwarded-host": "different.example" },
+  })
+  assert.equal(verifiedCalendarOrigin(request("https://aerolearn.name.ng"), true), "https://aerolearn.name.ng")
+  assert.equal(verifiedCalendarOrigin(request("https://different.example"), true), null)
+  assert.equal(verifiedCalendarOrigin(request("https://aerolearn.name.ng:8443"), true), null)
+  assert.equal(verifiedCalendarOrigin(request("http://aerolearn.name.ng", "http"), true), null)
+  assert.equal(verifiedCalendarOrigin(new Request("https://aerolearn.name.ng"), true), null)
 })

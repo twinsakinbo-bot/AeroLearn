@@ -13,6 +13,25 @@ export const hashCalendarKey = (key: string) => /^[A-Za-z0-9_-]{43}$/.test(key)
   ? createHash("sha256").update(key).digest("hex")
   : null
 
+/** Verify the browser origin against the client-visible host, not Next's internal URL host. */
+export function verifiedCalendarOrigin(req: Request, onVercel = process.env.VERCEL === "1"): string | null {
+  const origin = req.headers.get("origin")
+  const host = req.headers.get("host")
+  if (!origin || !host || !/^(?:[a-z0-9.-]+|\[[a-f0-9:.]+\])(?::[0-9]{1,5})?$/i.test(host)) return null
+  try {
+    // Vercel's public ingress is HTTPS. Do not allow x-forwarded-host overrides.
+    // Ignore forwarded protocol on local or other non-Vercel servers.
+    const forwarded = req.headers.get("x-forwarded-proto")
+    if (onVercel && forwarded && forwarded !== "https") return null
+    const protocol = onVercel ? "https:" : new URL(req.url).protocol
+    if (protocol !== "http:" && protocol !== "https:") return null
+    const expected = new URL(`${protocol}//${host}`).origin
+    return origin === expected ? expected : null
+  } catch {
+    return null
+  }
+}
+
 export function calendarProfileIcs(row: {
   calendar_id: string
   created_at: string

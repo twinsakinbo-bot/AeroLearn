@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto"
 import { requireUser } from "@/lib/api-auth"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
-import { calendarEnabled, calendarHeaders, hashCalendarKey, mintCalendarKey } from "@/lib/timetable-calendar-link"
+import { calendarEnabled, calendarHeaders, hashCalendarKey, mintCalendarKey, verifiedCalendarOrigin } from "@/lib/timetable-calendar-link"
 
 export const dynamic = "force-dynamic"
 const table = "timetable_calendar_links"
 const json = (body: object, status = 200) => Response.json(body, { status, headers: calendarHeaders })
-const sameOrigin = (req: Request) => req.headers.get("origin") === new URL(req.url).origin
 
 export async function GET(req: Request) {
   const gate = await requireUser(req)
@@ -22,7 +21,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (!sameOrigin(req)) return json({ error: "Open AeroLearn to change calendar sync." }, 403)
+  const origin = verifiedCalendarOrigin(req)
+  if (!origin) return json({ error: "Open AeroLearn to change calendar sync." }, 403)
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
   if (!calendarEnabled()) return json({ error: "Calendar sync is unavailable." }, 503)
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       created_at: new Date().toISOString(),
     }, { onConflict: "user_id" })
     if (error) return json({ error: "Calendar sync is unavailable." }, 503)
-    const url = new URL("/api/timetable-calendar/feed", req.url)
+    const url = new URL("/api/timetable-calendar/feed", origin)
     url.searchParams.set("key", key)
     return json({ available: true, active: true, url: url.toString() })
   } catch {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  if (!sameOrigin(req)) return json({ error: "Open AeroLearn to change calendar sync." }, 403)
+  if (!verifiedCalendarOrigin(req)) return json({ error: "Open AeroLearn to change calendar sync." }, 403)
   const gate = await requireUser(req)
   if (!gate.ok) return gate.response
   try {
