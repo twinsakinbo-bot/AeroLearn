@@ -47,6 +47,9 @@ export interface MockSubjectPickerProps {
   }
   settingsHref?: string
   onSimulatedCheckConfirm?: (evaluation: SittingEvaluation) => void
+  primaryActionLabel?: string
+  primaryActionBusy?: boolean
+  onPrimaryAction?: (evaluation: SittingEvaluation) => void
 }
 
 function StatusBadge({ status }: { status: MatchedSubjectItem["status"] }) {
@@ -98,6 +101,9 @@ export function MockSubjectPicker({
   weeklyAllowance,
   settingsHref = "/app/settings",
   onSimulatedCheckConfirm,
+  primaryActionLabel,
+  primaryActionBusy = false,
+  onPrimaryAction,
 }: MockSubjectPickerProps) {
   const [selected, setSelected] = useState<string[]>([])
   const [selectionNotice, setSelectionNotice] = useState<string | null>(null)
@@ -155,6 +161,10 @@ export function MockSubjectPicker({
 
   const handleVerifySitting = () => {
     if (!sitting || !sitting.ready) return
+    if (onPrimaryAction) {
+      onPrimaryAction(sitting)
+      return
+    }
     setConfirmedSitting(sitting)
     onSimulatedCheckConfirm?.(sitting)
   }
@@ -555,11 +565,15 @@ export function MockSubjectPicker({
                 <button
                   type="button"
                   onClick={handleVerifySitting}
-                  disabled={!sitting.ready || loading}
+                  disabled={!sitting.ready || loading || primaryActionBusy}
                   className="btn-primary min-h-[44px] w-full sm:w-auto"
                 >
-                  <ShieldCheck size={16} aria-hidden="true" />
-                  Preview mock setup
+                  {primaryActionBusy ? (
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck size={16} aria-hidden="true" />
+                  )}
+                  {primaryActionLabel ?? "Preview mock setup"}
                 </button>
               </div>
             </div>
