@@ -154,7 +154,13 @@ export function MockSubjectPickerPreviewHarness() {
               href="/preview/onboarding-and-mocks"
               className="btn-secondary hidden min-h-[44px] sm:inline-flex"
             >
-              Test setup & rules
+              Test setup &amp; rules
+            </Link>
+            <Link
+              href="/preview/timed-mock"
+              className="btn-secondary hidden min-h-[44px] md:inline-flex"
+            >
+              Timed mock
             </Link>
             <ThemeToggle className="h-11 w-11 shrink-0" />
           </div>
