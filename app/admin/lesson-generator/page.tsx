@@ -6,7 +6,7 @@ import { BookOpen, Loader2, RefreshCw, Sparkles } from "lucide-react"
 
 import { PageHeader } from "@/components/ui/page-header"
 import { auth } from "@/lib/auth"
-import { CLASS_LEVELS } from "@/lib/constants"
+import { LESSON_TRACKS } from "@/lib/constants"
 
 type Topic = { title: string; term: string; scope: string }
 type Plan = { classLevel: string; subject: string; sourceTitle: string; sourceUrl: string; topics: Topic[] }
@@ -173,17 +173,21 @@ export default function LessonGeneratorPage() {
 
   return (
     <div className="animate-fade-in space-y-5">
-      <PageHeader eyebrow="Content" title="AI lesson generator" subtitle="Write lessons from the revised NERDC curriculum, then check each one with a separate AI reviewer." />
+      <PageHeader eyebrow="Content" title="AI lesson generator" subtitle="Write lessons from NERDC (JSS 1–SS 3) or official JAMB UTME & WAEC WASSCE syllabuses, then check each one with an independent AI reviewer." />
 
       <section className="card grid gap-4 p-5 sm:grid-cols-2">
         <div>
-          <label htmlFor="generator-class" className="field-label">Class</label>
+          <label htmlFor="generator-class" className="field-label">Class or Exam Syllabus</label>
           <select id="generator-class" className="select-premium mt-1.5" value={classLevel} disabled={working} onChange={(event) => setClassLevel(event.target.value)}>
-            {CLASS_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
+            {LESSON_TRACKS.map((level) => (
+              <option key={level} value={level}>
+                {level === "JAMB" ? "JAMB UTME Syllabus" : level === "WAEC" ? "WAEC WASSCE Syllabus" : level}
+              </option>
+            ))}
           </select>
         </div>
         <div>
-          <label htmlFor="generator-subject" className="field-label">NERDC subject</label>
+          <label htmlFor="generator-subject" className="field-label">Subject</label>
           <select id="generator-subject" className="select-premium mt-1.5" value={subject} disabled={loading || working || subjects.length === 0} onChange={(event) => setSubject(event.target.value)}>
             {subjects.length === 0 && <option value="">Loading subjects…</option>}
             {subjects.map((name) => <option key={name} value={name}>{name}</option>)}

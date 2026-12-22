@@ -4,13 +4,16 @@ import { aiLessonAutomationConfigured } from "@/lib/ai-provider"
 import { requireSchedulerOrAdmin } from "@/lib/api-auth"
 import { listCurriculumSubjects } from "@/lib/curriculum-research"
 import { getAdminDb } from "@/lib/db-admin"
-import { CLASS_LEVELS } from "@/lib/constants"
+import { LESSON_TRACKS } from "@/lib/constants"
 import { GET as readPipeline, POST as runPipeline } from "@/app/api/lessons/pipeline/route"
 
 export const maxDuration = 300
 
 type Plan = { topics: Array<{ title: string }> }
 type Draft = { status: "writing" | "awaiting_ai_review" | "needs_revision" | "staff_review" | "published" } | null
+
+// Priority order ensures JAMB, WAEC, SS 3, and JSS 3 get generated right alongside JSS 1-2 & SS 1-2.
+const AUTOMATION_TRACK_ORDER = ["JAMB", "WAEC", "SS 3", "JSS 3", "SS 2", "SS 1", "JSS 2", "JSS 1"] as const
 
 async function execute(request: Request) {
   const startedAt = Date.now()
@@ -24,17 +27,28 @@ async function execute(request: Request) {
   const db = getAdminDb()
   const stateRef = db.collection("settings").doc("automation-lessons")
   const state = (await stateRef.get()).data() || {}
-  const combinations: Array<{ classLevel: string; subject: string }> = []
+  const perTrack: Array<Array<{ classLevel: string; subject: string }>> = []
   const sourceErrors: string[] = []
-  for (const classLevel of CLASS_LEVELS) {
+  const tracks = AUTOMATION_TRACK_ORDER.filter((t) => (LESSON_TRACKS as readonly string[]).includes(t))
+  for (const classLevel of tracks) {
     try {
-      for (const subject of await listCurriculumSubjects(classLevel)) combinations.push({ classLevel, subject })
+      const subjects = await listCurriculumSubjects(classLevel)
+      if (subjects.length) {
+        perTrack.push(subjects.map((subject) => ({ classLevel, subject })))
+      }
     } catch (error) {
       sourceErrors.push(`${classLevel}: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
+  const combinations: Array<{ classLevel: string; subject: string }> = []
+  const maxLen = Math.max(0, ...perTrack.map((list) => list.length))
+  for (let i = 0; i < maxLen; i++) {
+    for (const list of perTrack) {
+      if (list[i]) combinations.push(list[i])
+    }
+  }
   if (!combinations.length) {
-    return NextResponse.json({ error: "No NERDC subjects are reachable.", sourceErrors }, { status: 503 })
+    return NextResponse.json({ error: "No curriculum or exam syllabus subjects are reachable.", sourceErrors }, { status: 503 })
   }
 
   const headers = new Headers({ authorization: request.headers.get("authorization") || "", "content-type": "application/json" })

@@ -10,7 +10,7 @@ const keyFor = (prefix: string, parts: string[]) =>
   `${prefix}-${createHash("sha256").update(parts.map((part) => part.trim().toLowerCase()).join("|")).digest("hex").slice(0, 32)}`
 
 const validClass = (value: unknown): value is string =>
-  typeof value === "string" && /^(JSS|SS) [123]$/.test(value)
+  typeof value === "string" && (/^(JSS|SS) [123]$/.test(value) || value === "JAMB" || value === "WAEC")
 
 interface StoredDraft {
   title: string

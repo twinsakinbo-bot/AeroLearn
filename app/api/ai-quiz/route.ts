@@ -42,6 +42,7 @@ import { freeGenerationGate } from "@/lib/ai-quota"
 import { CLASS_LEVELS } from "@/lib/constants"
 import { correctLetterOf, optionsOf, questionText, type StoredQuestion } from "@/lib/questions"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { getStructuredSyllabusPlan } from "@/lib/syllabus-catalog"
 
 
 const MODEL = aiModel
@@ -56,8 +57,8 @@ const cap = (value: unknown, limit: number) => String(value ?? "").trim().slice(
 
 const SYSTEM =
   "You are an experienced Nigerian secondary school subject teacher writing original, " +
-  "curriculum-aligned multiple-choice practice questions (NERDC JSS 1–SS 3). " +
-  "Write original curriculum practice questions—never claim they are official WAEC, NECO, JAMB, or BECE past papers. " +
+  "curriculum-aligned multiple-choice practice questions (NERDC JSS 1–SS 3, JAMB UTME, and WAEC WASSCE syllabuses). " +
+  "Write original practice questions—never claim they are official WAEC, NECO, JAMB, or BECE past papers. " +
   "Independently verify every calculation, fact, and option so exactly one option (A–D) is unambiguously correct. " +
   "Reply with one JSON object and nothing else: no markdown fence, no prose before or after it."
 
@@ -109,14 +110,26 @@ function buildPrompt(input: {
   difficulty: string
 }): string {
   const { count, subject, exam, classLevel, difficulty } = input
-  const curriculumAnchor = classLevel
-    ? `Nigerian ${classLevel} ${subject} curriculum (NERDC)`
-    : `Nigerian secondary school ${subject} curriculum (${exam || "SS1–SS3"})`
+  const upperExam = exam.trim().toUpperCase()
+  const syllabusTrack =
+    !classLevel && (upperExam === "JAMB" || upperExam === "WAEC")
+      ? upperExam
+      : classLevel || (upperExam === "JAMB" || upperExam === "WAEC" ? upperExam : "")
+  const syllabusPlan = syllabusTrack ? getStructuredSyllabusPlan(subject, syllabusTrack) : null
+  const syllabusTopicsLine = syllabusPlan
+    ? `Official syllabus topics to draw from: ${syllabusPlan.topics.map((item) => item.title).join("; ")}`
+    : ""
+  const curriculumAnchor = syllabusPlan
+    ? syllabusPlan.sourceTitle
+    : classLevel
+      ? `Nigerian ${classLevel} ${subject} curriculum (NERDC)`
+      : `Nigerian secondary school ${subject} curriculum (${exam || "SS1–SS3"})`
 
   return [
-    `Write ${count} original curriculum practice multiple-choice question${count === 1 ? "" : "s"}.`,
+    `Write ${count} original syllabus-aligned practice multiple-choice question${count === 1 ? "" : "s"}.`,
     `Subject: ${subject}`,
     `Curriculum anchor: ${curriculumAnchor}`,
+    syllabusTopicsLine,
     classLevel ? `Class level: ${classLevel}` : "",
     difficulty ? `Difficulty: ${difficulty}` : "",
     "",

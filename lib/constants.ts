@@ -17,6 +17,12 @@ export const CLASS_LEVELS = [
 
 export type ClassLevel = typeof CLASS_LEVELS[number]
 
+export const EXAM_SYLLABUS_TRACKS = ["JAMB", "WAEC"] as const
+export type ExamSyllabusTrack = typeof EXAM_SYLLABUS_TRACKS[number]
+
+export const LESSON_TRACKS = [...CLASS_LEVELS, ...EXAM_SYLLABUS_TRACKS] as const
+export type LessonTrack = typeof LESSON_TRACKS[number]
+
 export const EXAM_TYPES = [
   "WAEC",
   "NECO",

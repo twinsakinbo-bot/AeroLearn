@@ -13,7 +13,8 @@ import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { ProgressBar } from "@/components/ui/progress-bar"
 import { SubjectIcon } from "@/components/ui/subject-icon"
-import { CLASS_LEVELS, SUBJECTS } from "@/lib/constants"
+import { CLASS_LEVELS, LESSON_TRACKS, SUBJECTS } from "@/lib/constants"
+import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
 import type { Lesson } from "@/lib/types/lesson"
 import { termRank } from "@/lib/types/lesson"
 import { cn } from "@/lib/utils"
@@ -31,6 +32,12 @@ import { cn } from "@/lib/utils"
 
 /** Firestore always hands back a document id; the shared type has it optional. */
 type StoredLesson = Lesson & { id: string }
+
+function trackDisplayLabel(track: string): string {
+  if (track === "JAMB") return "JAMB UTME Syllabus"
+  if (track === "WAEC") return "WAEC WASSCE Syllabus"
+  return track
+}
 
 export default function LearnPage() {
   const router = useRouter()
@@ -62,7 +69,15 @@ export default function LearnPage() {
         if (snap.exists()) {
           const data = snap.data()
           setProfile(data)
-          if (typeof data.classLevel === "string") setClassLevel(data.classLevel)
+          const normalized = normalizeLearnerProfile(data)
+          const flags = getLearnerJourneyFlags(normalized)
+          if (flags.isExamOnlyTrack) {
+            if (flags.eligibleMockBoards.includes("JAMB")) setClassLevel("JAMB")
+            else if (flags.eligibleMockBoards.includes("WAEC") || flags.eligibleMockBoards.includes("NECO")) setClassLevel("WAEC")
+            else setClassLevel("JAMB")
+          } else if (typeof normalized.classLevel === "string") {
+            setClassLevel(normalized.classLevel)
+          }
         }
       } catch (err) {
         console.error("Failed to load your profile:", err)
@@ -72,6 +87,22 @@ export default function LearnPage() {
     })
     return () => unsubscribe()
   }, [router])
+
+  const normalizedProfile = useMemo(
+    () => (profile ? normalizeLearnerProfile(profile) : null),
+    [profile],
+  )
+  const journeyFlags = useMemo(
+    () => (normalizedProfile ? getLearnerJourneyFlags(normalizedProfile) : null),
+    [normalizedProfile],
+  )
+
+  const availableTracks = useMemo(() => {
+    if (!journeyFlags) return [...LESSON_TRACKS]
+    if (journeyFlags.isExamOnlyTrack) return ["JAMB", "WAEC", "SS 3"]
+    if (normalizedProfile?.classLevel === "SS 3") return ["SS 3", "JAMB", "WAEC", "SS 2", "SS 1"]
+    return [...CLASS_LEVELS]
+  }, [journeyFlags, normalizedProfile])
 
   useEffect(() => {
     let cancelled = false
@@ -124,9 +155,12 @@ export default function LearnPage() {
   /** The student's own subjects when they have chosen any, else all of them. */
   const mySubjects = useMemo(() => {
     const chosen = Array.isArray(profile?.subjects) ? (profile!.subjects as string[]) : []
-    if (publishedSubjects.length > 0) return publishedSubjects
-    const selected = chosen.length > 0 ? SUBJECTS.filter((name) => chosen.includes(name)) : [...SUBJECTS]
-    return selected
+    if (publishedSubjects.length > 0 && chosen.length === 0) return publishedSubjects
+    if (chosen.length > 0) {
+      const merged = Array.from(new Set([...chosen, ...publishedSubjects.filter((s) => chosen.includes(s))]))
+      return merged
+    }
+    return [...SUBJECTS]
   }, [profile, publishedSubjects])
 
   const terms = useMemo(() => {
@@ -155,7 +189,32 @@ export default function LearnPage() {
         <PageHeader
           eyebrow="Lessons"
           title="Learn"
-          subtitle="Pick a subject to see its lessons, term by term, for your class."
+          subtitle={
+            classLevel === "JAMB" || classLevel === "WAEC"
+              ? `Studying from the ${trackDisplayLabel(classLevel)}. Pick a subject to open its syllabus lessons.`
+              : `Pick a subject to see its ${classLevel} lessons, term by term.`
+          }
+          actions={
+            availableTracks.length > 1 ? (
+              <>
+                <label htmlFor="learn-track-root" className="sr-only">
+                  Curriculum or exam syllabus track
+                </label>
+                <select
+                  id="learn-track-root"
+                  value={classLevel}
+                  onChange={(event) => setClassLevel(event.target.value)}
+                  className="select-premium w-auto"
+                >
+                  {availableTracks.map((level) => (
+                    <option key={level} value={level}>
+                      {trackDisplayLabel(level)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : undefined
+          }
         />
 
         <ul className="grid animate-fade-in grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -190,7 +249,7 @@ export default function LearnPage() {
         actions={
           <>
             <label htmlFor="learn-class" className="sr-only">
-              Class level
+              Class or syllabus track
             </label>
             <select
               id="learn-class"
@@ -198,9 +257,9 @@ export default function LearnPage() {
               onChange={(event) => setClassLevel(event.target.value)}
               className="select-premium w-auto"
             >
-              {CLASS_LEVELS.map((level) => (
+              {availableTracks.map((level) => (
                 <option key={level} value={level}>
-                  {level}
+                  {trackDisplayLabel(level)}
                 </option>
               ))}
             </select>

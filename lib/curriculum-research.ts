@@ -1,6 +1,12 @@
-/** Read the revised curriculum PDFs linked from NERDC's official site. */
+/** Read revised NERDC curriculum PDFs and official JAMB/WAEC syllabus outlines. */
+import {
+  getStructuredSyllabusDocument,
+  isExamSyllabusTrack,
+  listStructuredSyllabusSubjects,
+} from "./syllabus-catalog"
+
 export type CurriculumSource = { title: string; url: string; excerpt: string }
-export type CurriculumDocument = { title: string; url: string; text: string }
+export type CurriculumDocument = { title: string; url: string; text: string; structured?: boolean }
 
 const PORTAL = "https://lmis.nerdcportals.com.ng"
 const APPROVED_INDEX = "https://nerdc.gov.ng/content_manager"
@@ -112,12 +118,30 @@ async function curriculumEntries(classLevel: string): Promise<Array<{ label: str
 }
 
 export async function listCurriculumSubjects(classLevel: string): Promise<string[]> {
-  const verified = verifiedEntries(classLevel)
-  if (verified.length) return verified.map(({ label }) => label)
+  if (isExamSyllabusTrack(classLevel)) {
+    return listStructuredSyllabusSubjects(classLevel)
+  }
+
+  const verified = verifiedEntries(classLevel).map(({ label }) => label)
+  const structured = listStructuredSyllabusSubjects(classLevel)
+  if (verified.length || structured.length) {
+    const merged = [...verified]
+    for (const name of structured) {
+      if (!merged.some((existing) => normalized(existing) === normalized(name))) {
+        merged.push(name)
+      }
+    }
+    return merged
+  }
+
   return Array.from(new Set((await curriculumEntries(classLevel)).map(({ label }) => label)))
 }
 
 export async function getCurriculumDocument(subject: string, classLevel: string): Promise<CurriculumDocument | null> {
+  if (isExamSyllabusTrack(classLevel)) {
+    return getStructuredSyllabusDocument(subject, classLevel)
+  }
+
   const match = classLevel.match(/^(JSS|SS)\s*([123])$/i)
   if (!match) return null
   const level = `${match[1].toUpperCase() === "SS" ? "sss" : "jss"}_${match[2]}`
@@ -125,25 +149,37 @@ export async function getCurriculumDocument(subject: string, classLevel: string)
   const verified = verifiedEntries(classLevel).find(({ label }) => names.includes(normalized(label)))
   let pdfUrl = verified?.pdfUrl
   let label = verified?.label
-  if (!pdfUrl) {
-    const entry = (await curriculumEntries(classLevel)).find(({ label }) => names.includes(normalized(label)))
-    if (!entry) return null
-    const viewer = await readText(entry.url)
-    const frame = viewer.match(/<iframe\b[^>]*src=["']([^"']+)["']/i)?.[1]
-    const frameUrl = frame ? safePortalUrl(frame) : null
-    const file = frameUrl?.searchParams.get("file")
-    if (!frameUrl || !new RegExp(`^/${level}/necurrdc/viewer\\.html$`).test(frameUrl.pathname) || !file || !/^[0-9]+\.pdf$/.test(file)) return null
-    pdfUrl = new URL(`${PORTAL}/${level}/necurrdc/${file}`)
-    label = entry.label
+
+  try {
+    if (!pdfUrl) {
+      const entry = (await curriculumEntries(classLevel)).find(({ label }) => names.includes(normalized(label)))
+      if (entry) {
+        const viewer = await readText(entry.url)
+        const frame = viewer.match(/<iframe\b[^>]*src=["']([^"']+)["']/i)?.[1]
+        const frameUrl = frame ? safePortalUrl(frame) : null
+        const file = frameUrl?.searchParams.get("file")
+        if (frameUrl && new RegExp(`^/${level}/necurrdc/viewer\\.html$`).test(frameUrl.pathname) && file && /^[0-9]+\.pdf$/.test(file)) {
+          pdfUrl = new URL(`${PORTAL}/${level}/necurrdc/${file}`)
+          label = entry.label
+        }
+      }
+    }
+    if (pdfUrl) {
+      const response = await fetch(pdfUrl, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20_000) })
+      if (response.ok && response.headers.get("content-type")?.includes("application/pdf") && Number(response.headers.get("content-length") || 0) <= 10_000_000) {
+        const buffer = Buffer.from(await response.arrayBuffer())
+        if (buffer.length <= 10_000_000) {
+          const pdfParse = (await import("pdf-parse")).default
+          const curriculum = (await pdfParse(buffer)).text.replace(/\s+/g, " ")
+          return { title: `NERDC revised ${label} curriculum, ${classLevel}`, url: pdfUrl.toString(), text: curriculum }
+        }
+      }
+    }
+  } catch {
+    // Fall back to structured in-repo NERDC syllabus when the live portal returns 403/404 or times out.
   }
-  const response = await fetch(pdfUrl, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20_000) })
-  if (!response.ok || !response.headers.get("content-type")?.includes("application/pdf")) return null
-  if (Number(response.headers.get("content-length") || 0) > 10_000_000) return null
-  const buffer = Buffer.from(await response.arrayBuffer())
-  if (buffer.length > 10_000_000) return null
-  const pdfParse = (await import("pdf-parse")).default
-  const curriculum = (await pdfParse(buffer)).text.replace(/\s+/g, " ")
-  return { title: `NERDC revised ${label} curriculum, ${classLevel}`, url: pdfUrl.toString(), text: curriculum }
+
+  return getStructuredSyllabusDocument(subject, classLevel)
 }
 
 export async function researchCurriculum(subject: string, classLevel: string, topic: string): Promise<CurriculumSource[]> {
@@ -152,11 +188,16 @@ export async function researchCurriculum(subject: string, classLevel: string, to
   const curriculum = document.text
   const lower = curriculum.toLowerCase()
   const needle = topic.toLowerCase()
+  const minOffset = document.structured ? 0 : curriculum.length * 0.15
   const positions: number[] = []
   for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + needle.length)) {
-    if (at > curriculum.length * 0.15) positions.push(at)
+    if (at >= minOffset) positions.push(at)
   }
-  if (positions.length === 0) return []
+  if (positions.length === 0) {
+    return document.structured
+      ? [{ title: document.title, url: document.url, excerpt: curriculum.slice(0, 2400) }]
+      : []
+  }
   const excerpt = positions.slice(0, 3).map((at) => curriculum.slice(Math.max(0, at - 250), at + 1500)).join("\n\n[…]\n\n")
   return [{
     title: document.title,
