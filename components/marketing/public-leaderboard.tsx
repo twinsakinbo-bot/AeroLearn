@@ -25,8 +25,8 @@ const SAMPLE_MILESTONES: ProgressMilestone[] = [
   },
   {
     label: "Weekly timed mocks",
-    detail: "Basic includes up to 2 timed mocks each week",
-    metric: "2 / week",
+    detail: "Basic includes 1 timed mock each week",
+    metric: "1 / week",
     icon: "clock",
   },
 ]

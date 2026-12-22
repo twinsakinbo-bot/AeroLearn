@@ -24,6 +24,8 @@ const BANNED_CLAIMS = [
   "Up to 2 per week",
   "Up to 2 timed mocks per week",
   "up to 2 timed mocks per week",
+  "2 timed mocks each week",
+  "2 / week",
   "thousands more!",
 ]
 
