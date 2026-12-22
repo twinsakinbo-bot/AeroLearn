@@ -1,0 +1,13 @@
+# One-way timetable calendar subscriptions
+
+The saved AeroLearn timetable remains the source of truth. Creating a link is opt-in; the linked calendar reads the latest saved timetable on its own refresh schedule. No OAuth, calendar access, remote event edits, or direct push. Generated timetable slots do not have persisted event IDs; feed UIDs use ordered occurrences per subject and a random calendar namespace. Moving a single session of a subject keeps its UID; moving it across another session of the same subject may reassign which occurrence is represented. The link itself is a secret. It is shown once; replacing it or stopping sync invalidates the old link. Already imported, cached or copied events cannot be remotely erased. Remove the old subscribed calendar from your calendar app.
+
+- [Apple Calendar subscriptions and refresh](https://support.apple.com/guide/calendar/refresh-calendars-icl1024/27.0/mac/27): add a subscription and choose the automatic refresh interval.
+- [Google Calendar From URL](https://support.google.com/calendar/answer/37100?hl=en-uk): setup uses a computer browser. Google documents the public URL route; a tokenized URL is reachable by its holder without signing in. Google support does not guarantee acceptance or refresh timing for every secret link. Do not advertise confirmed support until a synthetic live-client trial verifies it.
+
+## Deploy safely
+
+1. Run web and database CI, then verify the new migration on isolated Supabase. The table and SQL projection are service-role only. Do not seed any existing users or create links on their behalf.
+2. Keep `AEROLEARN_TIMETABLE_SUBSCRIPTIONS=false` until the host's request/access logs, monitoring, cache and proxies are verified not to retain the raw secret query parameter in accessible logs. The app does not log it and uses private/no-store, no-referrer and noindex headers, but infrastructure and calendar providers may handle URLs independently. Clear preview access constraints: a calendar provider must reach the feed with only its exact link.
+3. With a synthetic user, verify enable → one-time URL → saved-edit refresh → valid empty feed after clearing → 404 after revoke/rotate → no cross-user access. Export exactly subjects, study times, revocable opaque calendar IDs, and fixed labels; no student identifiers or user metadata. Check automatic refresh and event removals in both real Apple and Google clients before claiming support. The immediate response after revocation is 404; stale remote copies are outside AeroLearn's control.
+4. Disable the flag to stop serving feeds without changing the timetable. An enabled flag cannot substitute for the migration or live checks. The rest of the timetable continues working when sync is disabled or unavailable.
