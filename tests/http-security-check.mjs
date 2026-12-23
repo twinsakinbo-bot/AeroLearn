@@ -6,7 +6,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 // Run a production build locally. Never probe mutation routes on a live service.
 const port = 4318
 const base = `http://127.0.0.1:${port}`
-const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'] })
+const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
+  stdio: ['ignore', 'pipe', 'pipe'],
+  env: { ...process.env, AEROLEARN_TIMETABLE_SUBSCRIPTIONS: 'false' },
+})
 let logs = ''
 server.stdout.on('data', chunk => { logs = (logs + chunk).slice(-8000) })
 server.stderr.on('data', chunk => { logs = (logs + chunk).slice(-8000) })
@@ -18,6 +21,14 @@ try {
     await delay(500)
   }
   assert.ok(ready, 'Local production server did not start')
+  const disabledCalendar = await fetch(base + '/api/timetable-calendar/feed', { signal: AbortSignal.timeout(5000) })
+  assert.equal(disabledCalendar.status, 404)
+  assert.equal(disabledCalendar.headers.get('referrer-policy'), 'no-referrer')
+  assert.match(disabledCalendar.headers.get('x-robots-tag') ?? '', /noindex/)
+  assert.match(disabledCalendar.headers.get('cache-control') ?? '', /no-store/)
+  const landing = await fetch(base, { signal: AbortSignal.timeout(5000) })
+  assert.equal(landing.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
+
   const files = await readdir('app/api', { recursive: true })
   let checks = 0
   const failures = []
