@@ -1,0 +1,580 @@
+diff --git a/app/api/mock-exams/availability/route.ts b/app/api/mock-exams/availability/route.ts
+index ca217ca..a6a8506 100644
+--- a/app/api/mock-exams/availability/route.ts
++++ b/app/api/mock-exams/availability/route.ts
+@@ -1,6 +1,7 @@
+ import { NextRequest, NextResponse } from "next/server"
+ 
+ import { requireUser } from "@/lib/api-auth"
++import { requiresVerifiedBankPolicy, VERIFIED_BANK_POLICY } from "@/lib/durable-mock-sittings"
+ import { getAdminDb } from "@/lib/db-admin"
+ import { fetchSimulatedAlocCatalog, type AlocCatalogFetchResult } from "@/lib/aloc-catalog-adapter"
+ import { normalizeLearnerProfile } from "@/lib/learner-profile"
+@@ -49,6 +50,7 @@ export async function POST(request: NextRequest) {
+ 
+   const body = (await request.json().catch(() => ({}))) as Record<string, unknown> | null
+   const requestedBoard = body && typeof body === "object" ? body.board : undefined
++  const verifiedOnly = requiresVerifiedBankPolicy(body?.policy)
+ 
+   if (requestedBoard !== undefined && !isMockExamBoard(requestedBoard)) {
+     return NextResponse.json(
+@@ -75,6 +77,7 @@ export async function POST(request: NextRequest) {
+     return NextResponse.json(
+       {
+         eligibility,
++        startPolicy: verifiedOnly ? VERIFIED_BANK_POLICY : null,
+         activeBoard: null,
+         match: null,
+         savedSubjects: profile.subjects,
+@@ -93,13 +96,13 @@ export async function POST(request: NextRequest) {
+ 
+   const savedSubjects = savedSubjectsForBoard(profile, activeBoard)
+ 
+-  let catalog: AlocCatalogFetchResult = fetchSimulatedAlocCatalog({ scenario: "default" })
++  let catalog: AlocCatalogFetchResult = fetchSimulatedAlocCatalog({ scenario: verifiedOnly ? "lookup_server_error" : "default" })
+   if (isSupabaseAdminConfigured()) {
+     try {
+-      const rows = await fetchPracticeQuestionRowsForBoard(activeBoard)
+-      if (rows.length > 0) {
+-        const live = buildLiveBankCatalogResult({ rows, board: activeBoard })
+-        if (live.entries.length > 0) catalog = live
++      const rows = await fetchPracticeQuestionRowsForBoard(activeBoard, 2_500, verifiedOnly)
++      if (rows.length > 0 || verifiedOnly) {
++        const live = buildLiveBankCatalogResult({ rows, board: activeBoard, verifiedOnly })
++        if (live.entries.length > 0 || verifiedOnly) catalog = live
+       }
+     } catch {
+       // Keep simulated metadata fallback if live bank probe fails transiently.
+@@ -118,7 +121,8 @@ export async function POST(request: NextRequest) {
+       activeBoard,
+       match,
+       savedSubjects,
+-      catalogSource: catalog.ok ? catalog.source : "simulated",
++      catalogSource: catalog.ok ? catalog.source : verifiedOnly ? "unverified" : "simulated",
++      startPolicy: verifiedOnly ? VERIFIED_BANK_POLICY : null,
+       mockAttemptsConsumed: 0,
+       providerCreditsUsed: 0,
+       savedChoicesMutated: false,
+diff --git a/app/api/mock-exams/sittings/route.ts b/app/api/mock-exams/sittings/route.ts
+index b5e7b59..111a4d5 100644
+--- a/app/api/mock-exams/sittings/route.ts
++++ b/app/api/mock-exams/sittings/route.ts
+@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server"
+ import { requireUser } from "@/lib/api-auth"
+ import {
+   getDurableMockOverview,
++  requiresVerifiedBankPolicy,
++  VERIFIED_BANK_POLICY,
+   isStagedMockSittingEnabled,
+   saveDurableMockAnswers,
+   startDurableMockSitting,
+@@ -101,7 +103,7 @@ export async function GET(request: NextRequest) {
+         { status: result.status, headers: NO_STORE_HEADERS },
+       )
+     }
+-    return NextResponse.json(result, { status: 200, headers: NO_STORE_HEADERS })
++    return NextResponse.json({ ...result, startPolicy: VERIFIED_BANK_POLICY }, { status: 200, headers: NO_STORE_HEADERS })
+   } catch (error) {
+     console.error("Failed to load durable mock overview:", error)
+     return NextResponse.json(
+@@ -161,6 +163,7 @@ export async function POST(request: NextRequest) {
+         subjectYears,
+         mode,
+         idempotencyKey,
++        verifiedOnly: requiresVerifiedBankPolicy(body.policy),
+       })
+ 
+       if (!started.ok) {
+diff --git a/lib/durable-mock-sittings.ts b/lib/durable-mock-sittings.ts
+index f37d639..df683a9 100644
+--- a/lib/durable-mock-sittings.ts
++++ b/lib/durable-mock-sittings.ts
+@@ -1,6 +1,6 @@
+ import { fetchSimulatedAlocCatalog, type AlocCatalogFetchResult } from "./aloc-catalog-adapter"
+ import { normalizeLearnerProfile } from "./learner-profile"
+-import { assembleSittingQuestionsWithLiveBank } from "./live-question-bank"
++import { assembleSittingQuestionsWithLiveBank, deduplicateVerifiedBankQuestions } from "./live-question-bank"
+ import { FREE_WEEKLY_MOCK_LIMIT, getWatWeekWindow, type MockQuotaStatus } from "./mock-quota"
+ import {
+   ALOC_JAMB_PRESET,
+@@ -61,11 +61,12 @@ export interface StoredDurableSitting {
+ 
+ export interface DurableMockRepository {
+   getUserProfile(uid: string): Promise<Record<string, unknown> | null>
+-  getLiveCatalog?(input: { board: MockExamBoard; nowMs: number }): Promise<AlocCatalogFetchResult | null>
++  getLiveCatalog?(input: { board: MockExamBoard; nowMs: number; verifiedOnly?: boolean }): Promise<AlocCatalogFetchResult | null>
+   listBankQuestions?(input: {
+     board: "JAMB" | "WAEC"
+     subjects: readonly string[]
+     nowMs: number
++    verifiedOnly?: boolean
+   }): Promise<FixtureMockQuestion[]>
+   listUserSittings(uid: string, limit: number): Promise<StoredDurableSitting[]>
+   getSittingById(attemptId: string): Promise<StoredDurableSitting | null>
+@@ -136,10 +137,18 @@ function subjectLabelFor(slug: string): string {
+   return ALOC_SUBJECT_LABELS[slug] ?? slug.charAt(0).toUpperCase() + slug.slice(1)
+ }
+ 
+-function contentLabelFor(board: "JAMB" | "WAEC", mode: SittingMode): string {
+-  return mode === "quick_demo"
+-    ? `${board} Quick Practice`
+-    : `${board} Timed Mock`
++export const VERIFIED_BANK_POLICY = "verified_bank_v1" as const
++
++/** Use strict verified-bank admission except in explicitly isolated local preview mode. */
++export function requiresVerifiedBankPolicy(requested: unknown, env: Readonly<Record<string, string | undefined>> = process.env): boolean {
++  return requested === VERIFIED_BANK_POLICY ||
++    env.NODE_ENV !== "development" || env.VERCEL_ENV !== undefined ||
++    env.AEROLEARN_ALLOW_LOCAL_SYNTHETIC_MOCKS !== "1"
++}
++
++function contentLabelFor(board: "JAMB" | "WAEC", mode: SittingMode, contentIdentity: string): string {
++  if (contentIdentity === VERIFIED_BANK_POLICY) return `${board} Timed Mock`
++  return mode === "quick_demo" ? `${board} Quick Practice (unverified source)` : `${board} Timed Practice (unverified source)`
+ }
+ 
+ function toSavedProfile(raw: Record<string, unknown> | null): SavedLearnerProfile {
+@@ -224,7 +233,8 @@ export function toActiveClientView(row: StoredDurableSitting, nowMs: number): Cl
+     board: row.board,
+     mode: row.mode,
+     status: "active",
+-    contentLabel: contentLabelFor(row.board, row.mode),
++    contentLabel: contentLabelFor(row.board, row.mode, row.contentIdentity),
++    verifiedBank: row.contentIdentity === VERIFIED_BANK_POLICY,
+     startedAtIso: row.startedAtIso,
+     expiresAtIso: row.expiresAtIso,
+     durationSeconds,
+@@ -335,7 +345,8 @@ export function computeSittingReview(
+     board: row.board,
+     mode: row.mode,
+     status: "submitted",
+-    contentLabel: contentLabelFor(row.board, row.mode),
++    contentLabel: contentLabelFor(row.board, row.mode, row.contentIdentity),
++    verifiedBank: row.contentIdentity === VERIFIED_BANK_POLICY,
+     startedAtIso: row.startedAtIso,
+     submittedAtIso: new Date(submittedAtMs).toISOString(),
+     expiredAutoSubmit,
+@@ -400,6 +411,7 @@ function toSummary(row: StoredDurableSitting, reviewOverride?: SittingReviewResu
+     status,
+     startedAtIso: row.startedAtIso,
+     submittedAtIso: rev?.submittedAtIso ?? row.submittedAtIso,
++    verifiedBank: row.contentIdentity === VERIFIED_BANK_POLICY,
+     correctCount: rev?.correctCount ?? null,
+     totalQuestions: row.questions.length,
+     percentage: rev?.percentage ?? null,
+@@ -483,6 +495,7 @@ export async function startDurableMockSitting(input: {
+   subjectYears?: Readonly<Record<string, number | "mixed">>
+   mode: SittingMode
+   idempotencyKey: string
++  verifiedOnly?: boolean
+   nowMs?: number
+ }): Promise<
+   | {
+@@ -508,6 +521,13 @@ export async function startDurableMockSitting(input: {
+   const window = getWatWeekWindow(nowMs)
+   const currentUsed = await input.repo.countChargedInWeek(input.uid, window.weekKey)
+   const currentQuota = buildQuotaStatus({ used: currentUsed, isPro, nowMs })
++  const verifiedOnly = input.verifiedOnly === true
++  const unavailable = (code: string, error: string) => ({
++    ok: false as const,
++    status: 422 as const,
++    code, error, quotaCharged: false as const, quota: currentQuota,
++  })
++  if (verifiedOnly && input.mode !== "full") return unavailable("full_only", "Quick sample is not a verified bank sitting. No mock attempt was used.")
+ 
+   // 1. Validate eligibility against saved learner profile (0 quota charged).
+   const eligibility = resolveMockEligibility(profile)
+@@ -535,8 +555,9 @@ export async function startDurableMockSitting(input: {
+ 
+   // 2. Match saved subjects against live bank catalog (falling back to simulated metadata when empty).
+   const liveCatalog = input.repo.getLiveCatalog
+-    ? await input.repo.getLiveCatalog({ board: input.board, nowMs }).catch(() => null)
++    ? await input.repo.getLiveCatalog({ board: input.board, nowMs, verifiedOnly }).catch(() => null)
+     : null
++  if (verifiedOnly && (!liveCatalog?.ok || liveCatalog.source !== "live_bank")) return unavailable("verified_inventory_unavailable", "Verified question inventory is not available. No mock attempt was used.")
+   const catalog = liveCatalog ?? fetchSimulatedAlocCatalog({ scenario: "default", nowMs })
+   if (!catalog.ok) {
+     return {
+@@ -592,7 +613,7 @@ export async function startDurableMockSitting(input: {
+ 
+   const liveQuestions = input.repo.listBankQuestions
+     ? await input.repo
+-        .listBankQuestions({ board: input.board, subjects: requestedSlugs, nowMs })
++        .listBankQuestions({ board: input.board, subjects: requestedSlugs, nowMs, verifiedOnly })
+         .catch(() => [])
+     : []
+ 
+@@ -603,9 +624,13 @@ export async function startDurableMockSitting(input: {
+     mode: input.mode,
+     sessionId: attemptId,
+     subjectYears: input.subjectYears,
+-    liveQuestions,
++    liveQuestions: verifiedOnly ? deduplicateVerifiedBankQuestions(liveQuestions.filter(q => q.contentIdentity === "live_bank" && q.provenance.contentSource === "historical" && q.provenance.reviewStatus === "approved")) : liveQuestions,
+   })
+ 
++  if (verifiedOnly && (built.liveQuestionCount !== built.questions.length || built.questions.some(q => q.contentIdentity !== "live_bank"))) {
++    return unavailable("verified_inventory_short", "There are not enough verified questions for this sitting. No mock attempt was used.")
++  }
++
+   const sessionEnvelope = {
+     data: {
+       sessionId: attemptId,
+@@ -654,6 +679,10 @@ export async function startDurableMockSitting(input: {
+     }
+   }
+ 
++  if (verifiedOnly && built.questions.some(q => typeof input.subjectYears?.[q.subject] === "number" && q.year !== input.subjectYears[q.subject])) {
++    return unavailable("verified_year_short", "There are not enough verified questions for the selected year. No mock attempt was used.")
++  }
++
+   // 4. Atomically reserve weekly slot & insert sitting in Postgres.
+   const started = await input.repo.startSittingAtomic({
+     id: attemptId,
+@@ -661,7 +690,7 @@ export async function startDurableMockSitting(input: {
+     idempotencyKey: input.idempotencyKey,
+     board: input.board,
+     mode: input.mode,
+-    contentIdentity: built.contentIdentity,
++    contentIdentity: verifiedOnly ? VERIFIED_BANK_POLICY : built.contentIdentity,
+     weekKey: window.weekKey,
+     isPro,
+     weeklyLimit: FREE_WEEKLY_MOCK_LIMIT,
+diff --git a/lib/live-question-bank.ts b/lib/live-question-bank.ts
+index e0b4768..2acf7c1 100644
+--- a/lib/live-question-bank.ts
++++ b/lib/live-question-bank.ts
+@@ -142,6 +142,58 @@ export function normalizeBankRowToMockQuestion(input: {
+   }
+ }
+ 
++/** Strict bank-only normalization for real sittings. Imported rows without an
++ * explicit, independently recorded historical/approved provenance are not
++ * promoted to verified content. Never invent year, board, solution or approval.
++ * Reject unsupported media/passages/fifth options instead of silently dropping them.
++ */
++export function normalizeVerifiedBankRow(input: {
++  row: RawBankQuestionRow
++  expectedExamType: "jamb" | "waec"
++  maxYear: number
++}): FixtureMockQuestion | null {
++  const data = input.row.data
++  const provenance = data?.provenance
++  if (!data || !provenance || typeof provenance !== "object" || Array.isArray(provenance)) return null
++  const p = provenance as Record<string, unknown>
++  if (p.contentSource !== "historical" || p.reviewStatus !== "approved") return null
++  if (typeof data.source !== "string" || !data.source.trim()) return null
++  if (String(data.exam ?? "").trim().toLowerCase() !== input.expectedExamType) return null
++  if (normalizeYear(data.year ?? data.examYear, input.maxYear) === null) return null
++  if (!cleanHtmlToPlainText(data.explanation ?? data.solution, 4_000)) return null
++  if (data.image || data.imageUrl || data.diagram || data.hasPassage || data.passage || data.section || data.category) return null
++  const raw = data.options
++  if (Array.isArray(raw)) {
++    if (raw.length !== 4) return null
++    // Reject ambiguous/raw labelled options rather than dropping a fifth option
++    // or allowing one letter to overwrite another.
++    const keys = raw.map((entry, i) => typeof entry === "string" ? OPTION_KEYS[i] :
++      entry && typeof entry === "object" ? String(entry.id ?? entry.letter ?? OPTION_KEYS[i]).trim().toLowerCase() : "")
++    if (new Set(keys).size !== 4 || !keys.every(key => OPTION_KEYS.includes(key as OptionKey))) return null
++  } else if (raw && typeof raw === "object") {
++    if (Object.keys(raw).length !== 4 || new Set(Object.keys(raw).map(k => k.toLowerCase())).size !== 4 ||
++      !Object.keys(raw).every(k => OPTION_KEYS.includes(k.toLowerCase() as OptionKey))) return null
++  } else return null
++  const normalized = normalizeBankRowToMockQuestion(input)
++  if (!normalized || new Set(Object.values(normalized.options).map(v => v.toLowerCase().trim())).size !== 4) return null
++  return normalized
++}
++
++/** Deduplicate by normalized subject/question text as well as unique row ID.
++ * Duplicate copies must not inflate verified inventory or count toward a paper.
++ */
++export function deduplicateVerifiedBankQuestions(items: readonly FixtureMockQuestion[]): FixtureMockQuestion[] {
++  const ids = new Set<string>()
++  const texts = new Set<string>()
++  return items.filter(item => {
++    const textKey = item.subject + ":" + item.text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()
++    if (ids.has(item.id) || texts.has(textKey)) return false
++    ids.add(item.id)
++    texts.add(textKey)
++    return true
++  })
++}
++
+ /**
+  * Builds an `AlocCatalogFetchResult` directly from live `practice_questions` rows
+  * so `/api/mock-exams/availability` and the Year Picker Overlay reflect the real
+@@ -151,6 +203,7 @@ export function buildLiveBankCatalogResult(input: {
+   rows: readonly RawBankQuestionRow[]
+   board: MockExamBoard
+   nowMs?: number
++  verifiedOnly?: boolean
+ }): Extract<AlocCatalogFetchResult, { ok: true }> {
+   const nowMs = input.nowMs ?? Date.now()
+   const fetchedAt = new Date(nowMs).toISOString()
+@@ -160,15 +213,19 @@ export function buildLiveBankCatalogResult(input: {
+ 
+   const buckets = new Map<string, { count: number; years: Set<number> }>()
+ 
++  const candidates: FixtureMockQuestion[] = []
+   for (const row of input.rows) {
+     const rawExam = String(row.data?.exam ?? "").trim().toUpperCase()
+     if (rawExam !== input.board) continue
+-    const normalized = normalizeBankRowToMockQuestion({
++    const normalized = (input.verifiedOnly ? normalizeVerifiedBankRow : normalizeBankRowToMockQuestion)({
+       row,
+       expectedExamType: normalizedExam,
+       maxYear,
+     })
+     if (!normalized) continue
++    candidates.push(normalized)
++  }
++  for (const normalized of input.verifiedOnly ? deduplicateVerifiedBankQuestions(candidates) : candidates) {
+     const bucket = buckets.get(normalized.subject) ?? { count: 0, years: new Set<number>() }
+     bucket.count += 1
+     bucket.years.add(normalized.year)
+diff --git a/lib/mock-sitting-engine.ts b/lib/mock-sitting-engine.ts
+index a99ac84..464d2b1 100644
+--- a/lib/mock-sitting-engine.ts
++++ b/lib/mock-sitting-engine.ts
+@@ -59,6 +59,7 @@ export interface ClientSittingView {
+   readonly mode: SittingMode
+   readonly status: "active"
+   readonly contentLabel: string
++  readonly verifiedBank?: boolean
+   readonly startedAtIso: string
+   readonly expiresAtIso: string
+   readonly durationSeconds: number
+@@ -121,6 +122,7 @@ export interface SittingReviewResult {
+   readonly mode: SittingMode
+   readonly status: "submitted"
+   readonly contentLabel: string
++  readonly verifiedBank?: boolean
+   readonly startedAtIso: string
+   readonly submittedAtIso: string
+   readonly expiredAutoSubmit: boolean
+@@ -136,6 +138,7 @@ export interface SittingReviewResult {
+ }
+ 
+ export interface LearnerAttemptSummary {
++  readonly verifiedBank?: boolean
+   readonly attemptId: string
+   readonly board: "JAMB" | "WAEC"
+   readonly mode: SittingMode
+diff --git a/lib/supabase/mock-sitting-repo.ts b/lib/supabase/mock-sitting-repo.ts
+index 1395ab2..588907a 100644
+--- a/lib/supabase/mock-sitting-repo.ts
++++ b/lib/supabase/mock-sitting-repo.ts
+@@ -8,6 +8,8 @@ import type {
+ import {
+   buildLiveBankCatalogResult,
+   normalizeBankRowToMockQuestion,
++  normalizeVerifiedBankRow,
++  deduplicateVerifiedBankQuestions,
+   type RawBankQuestionRow,
+ } from "@/lib/live-question-bank"
+ import type { AdmittedSection } from "@/lib/mock-sitting-admission"
+@@ -64,6 +66,7 @@ function mapRow(row: DbMockSittingRow): StoredDurableSitting {
+ export async function fetchPracticeQuestionRowsForBoard(
+   board: MockExamBoard,
+   maxRows = 2_500,
++  strict = false,
+ ): Promise<RawBankQuestionRow[]> {
+   const { data, error } = await getSupabaseAdmin()
+     .from("practice_questions")
+@@ -72,6 +75,7 @@ export async function fetchPracticeQuestionRowsForBoard(
+     .limit(maxRows)
+ 
+   if (error) {
++    if (strict) throw new Error("Could not check verified bank inventory")
+     console.warn(`Could not read live practice_questions for ${board}:`, error.message)
+     return []
+   }
+@@ -94,27 +98,27 @@ export function createSupabaseDurableMockRepository(): DurableMockRepository {
+       return snap.exists ? ((snap.data() as Record<string, unknown> | undefined) ?? null) : null
+     },
+ 
+-    async getLiveCatalog({ board, nowMs }) {
+-      const rows = await fetchPracticeQuestionRowsForBoard(board)
++    async getLiveCatalog({ board, nowMs, verifiedOnly }) {
++      const rows = await fetchPracticeQuestionRowsForBoard(board, 2_500, verifiedOnly)
+       if (rows.length === 0) return null
+-      const live = buildLiveBankCatalogResult({ rows, board, nowMs })
++      const live = buildLiveBankCatalogResult({ rows, board, nowMs, verifiedOnly })
+       return live.entries.length > 0 ? live : null
+     },
+ 
+-    async listBankQuestions({ board, subjects, nowMs }) {
+-      const rows = await fetchPracticeQuestionRowsForBoard(board)
++    async listBankQuestions({ board, subjects, nowMs, verifiedOnly }) {
++      const rows = await fetchPracticeQuestionRowsForBoard(board, 2_500, verifiedOnly)
+       if (rows.length === 0) return []
+       const wanted = new Set(subjects)
+       const expectedExamType: "jamb" | "waec" = board === "JAMB" ? "jamb" : "waec"
+       const maxYear = new Date(nowMs).getUTCFullYear()
+       const out: FixtureMockQuestion[] = []
+       for (const row of rows) {
+-        const normalized = normalizeBankRowToMockQuestion({ row, expectedExamType, maxYear })
++        const normalized = (verifiedOnly ? normalizeVerifiedBankRow : normalizeBankRowToMockQuestion)({ row, expectedExamType, maxYear })
+         if (normalized && wanted.has(normalized.subject)) {
+           out.push(normalized)
+         }
+       }
+-      return out
++      return verifiedOnly ? deduplicateVerifiedBankQuestions(out) : out
+     },
+ 
+     async listUserSittings(uid: string, limit: number) {
+diff --git a/tests/durable-mock-sittings.test.ts b/tests/durable-mock-sittings.test.ts
+index b80e77d..9ce491c 100644
+--- a/tests/durable-mock-sittings.test.ts
++++ b/tests/durable-mock-sittings.test.ts
+@@ -5,6 +5,8 @@ import { resolve } from "node:path"
+ 
+ import {
+   getDurableMockOverview,
++  requiresVerifiedBankPolicy,
++  VERIFIED_BANK_POLICY,
+   isStagedMockSittingEnabled,
+   saveDurableMockAnswers,
+   startDurableMockSitting,
+@@ -12,6 +14,7 @@ import {
+   type DurableMockRepository,
+   type StoredDurableSitting,
+ } from "../lib/durable-mock-sittings"
++import { buildLiveBankCatalogResult, normalizeVerifiedBankRow } from "../lib/live-question-bank"
+ import type { OptionKey } from "../lib/mock-sitting-fixtures"
+ 
+ const ROOT = resolve(__dirname, "..")
+@@ -350,7 +353,7 @@ describe("durable mock sitting cross-sign-in lifecycle", () => {
+     )
+   })
+ 
+-  it("applies per-subject year selections and uses clean production labels without staging text", async () => {
++  it("applies per-subject year selections and labels unverified synthetic source", async () => {
+     const { repo, users } = createMemoryDurableRepo()
+     users.set("learner-y", {
+       learningMode: "exam",
+@@ -380,7 +383,8 @@ describe("durable mock sitting cross-sign-in lifecycle", () => {
+     assert.equal(started.ok, true)
+     if (!started.ok) return
+ 
+-    assert.equal(started.attempt.contentLabel, "JAMB Timed Mock")
++    assert.equal(started.attempt.contentLabel, "JAMB Timed Practice (unverified source)")
++    assert.equal(started.attempt.verifiedBank, false)
+     assert.equal(/staging|sample/i.test(started.attempt.contentLabel), false)
+ 
+     const bySubject = Object.fromEntries(
+@@ -396,3 +400,48 @@ describe("durable mock sitting cross-sign-in lifecycle", () => {
+     assert.equal(mathQuestions.every((q) => q.year === 2023), true)
+   })
+ })
++
++describe("strict durable bank admission", () => {
++  it("defaults to strict except an explicitly isolated local development fixture mode", () => {
++    assert.equal(requiresVerifiedBankPolicy(undefined,{}),true)
++    assert.equal(requiresVerifiedBankPolicy(undefined,{NODE_ENV:"production",AEROLEARN_ALLOW_LOCAL_SYNTHETIC_MOCKS:"1"}),true)
++    assert.equal(requiresVerifiedBankPolicy(undefined,{NODE_ENV:"development",VERCEL_ENV:"preview",AEROLEARN_ALLOW_LOCAL_SYNTHETIC_MOCKS:"1"}),true)
++    assert.equal(requiresVerifiedBankPolicy(undefined,{NODE_ENV:"development",AEROLEARN_ALLOW_LOCAL_SYNTHETIC_MOCKS:"1"}),false)
++    assert.equal(requiresVerifiedBankPolicy(VERIFIED_BANK_POLICY,{NODE_ENV:"development",AEROLEARN_ALLOW_LOCAL_SYNTHETIC_MOCKS:"1"}),true)
++  })
++  it("fails before any reservation on no verified catalogue, short inventory or unsupported quick preview", async () => {
++    const {repo,users,sittings}=createMemoryDurableRepo()
++    const saved=["English Language","Mathematics","Physics","Chemistry"]
++    users.set("strict",{learningMode:"exam",examType:"JAMB",examBoards:["JAMB"],subjects:saved,onboardingCompleted:true,subscription:"free"})
++    const base={repo,uid:"strict",board:"JAMB" as const,selectedSavedNames:saved,mode:"full" as const,idempotencyKey:"strict-id",nowMs:NOW_MS,verifiedOnly:true}
++    const empty=await startDurableMockSitting(base)
++    assert.equal(empty.ok,false)
++    assert.equal(sittings.size,0)
++    const rows=saved.flatMap((subject,i)=>Array.from({length:i===0?60:40},(_,j)=>({id:`synthetic-${i}-${j}`,data:{exam:"JAMB",subject,year:2024,topic:"Test",question:`Synthetic software test item ${i} / ${j}: which option is test?`,options:{A:"One",B:"Two",C:"Three",D:"Four"},correctAnswer:"A",explanation:"Synthetic fixture explanation.",source:"Test-only reference",provenance:{contentSource:"historical",reviewStatus:"approved"}}})))
++    const normalized=rows.map(row=>normalizeVerifiedBankRow({row,expectedExamType:"jamb",maxYear:2026})!)
++    repo.getLiveCatalog=async({verifiedOnly})=>{assert.equal(verifiedOnly,true);return buildLiveBankCatalogResult({rows,board:"JAMB",nowMs:NOW_MS,verifiedOnly:true})}
++    repo.listBankQuestions=async({verifiedOnly})=>{assert.equal(verifiedOnly,true);return normalized.slice(0,-1)}
++    const short=await startDurableMockSitting(base)
++    assert.equal(short.ok,false)
++    assert.equal(sittings.size,0)
++    if(!short.ok){assert.equal(short.code,"verified_inventory_short");assert.equal(short.quotaCharged,false)}
++    repo.listBankQuestions=async()=>normalized
++    const preview=await startDurableMockSitting({...base,mode:"quick_demo"})
++    assert.equal(preview.ok,false)
++    assert.equal(sittings.size,0)
++    const wrongYear=await startDurableMockSitting({...base,subjectYears:{physics:2023}})
++    assert.equal(wrongYear.ok,false)
++    assert.equal(sittings.size,0)
++    const complete=await startDurableMockSitting(base)
++    assert.ok(complete.ok)
++    if(complete.ok){
++      assert.equal(complete.attempt.questions.length,180)
++      assert.equal(complete.attempt.verifiedBank,true)
++      assert.equal(complete.quota.remaining,1)
++      assert.equal(complete.attempt.questions.some(q=>"correctOption" in q),false)
++      const retry=await startDurableMockSitting(base)
++      assert.ok(retry.ok)
++      if(retry.ok){assert.equal(retry.attempt.attemptId,complete.attempt.attemptId);assert.equal(retry.quota.remaining,1);assert.equal(retry.quotaCharged,false)}
++    }
++  })
++})
+diff --git a/tests/live-question-bank.test.ts b/tests/live-question-bank.test.ts
+index 2babafa..12ee086 100644
+--- a/tests/live-question-bank.test.ts
++++ b/tests/live-question-bank.test.ts
+@@ -5,6 +5,7 @@ import {
+   assembleSittingQuestionsWithLiveBank,
+   buildLiveBankCatalogResult,
+   normalizeBankRowToMockQuestion,
++  normalizeVerifiedBankRow,
+   type RawBankQuestionRow,
+ } from "../lib/live-question-bank"
+ 
+@@ -138,3 +139,23 @@ describe("live Supabase question bank adapter", () => {
+     assert.equal(assembled.questions.every((q) => q.year === 2023 && q.contentIdentity === "live_bank"), true)
+   })
+ })
++
++describe("strict verified bank rows (synthetic test data only)", () => {
++  const accepted = makeBankRow({id:"strict-1",exam:"JAMB",subject:"Physics",year:2024})
++  accepted.data.source = "Synthetic licensed-source reference for unit test ONLY"
++  accepted.data.provenance = {contentSource:"historical",reviewStatus:"approved"}
++  const normalize = (row: RawBankQuestionRow) => normalizeVerifiedBankRow({row,expectedExamType:"jamb",maxYear:2026})
++  it("requires explicit year, origin, historical/approved provenance and complete answers", () => {
++    assert.ok(normalize(accepted))
++    for (const patch of [
++      {year:undefined}, {source:undefined}, {provenance:undefined}, {provenance:{contentSource:"historical",reviewStatus:"draft"}},
++      {exam:"WAEC"}, {imageUrl:"https://invalid.test/image.png"}, {hasPassage:true},
++      {options:{A:"A",B:"B",C:"C",D:"D",E:"E"}}, {options:{A:"same",B:"same",C:"C",D:"D"}}, {explanation:undefined},
++    ]) assert.equal(normalize({id:accepted.id,data:{...accepted.data,...patch}}),null,JSON.stringify(patch))
++  })
++  it("does not count unapproved or duplicate copies", () => {
++    const rows=[accepted,{id:"duplicate",data:{...accepted.data}},makeBankRow({id:"unapproved",exam:"JAMB",subject:"Physics",year:2024})]
++    const catalog=buildLiveBankCatalogResult({rows,board:"JAMB",nowMs:Date.parse("2026-12-23T00:00:00Z"),verifiedOnly:true})
++    assert.equal(catalog.entries[0]?.questionCount,1)
++  })
++})
+diff --git a/tests/mock-subject-picker.test.ts b/tests/mock-subject-picker.test.ts
+index eeeb1ce..c21c176 100644
+--- a/tests/mock-subject-picker.test.ts
++++ b/tests/mock-subject-picker.test.ts
+@@ -9,6 +9,7 @@ import {
+   AlocMetadataCache,
+   fetchSimulatedAlocCatalog,
+ } from "../lib/aloc-catalog-adapter"
++import { requiresVerifiedBankPolicy, VERIFIED_BANK_POLICY } from "../lib/durable-mock-sittings"
+ import { normalizeLearnerProfile } from "../lib/learner-profile"
+ import { BOARD_SPECS, MOCK_EXAM_BOARDS, mapSavedSubjectToAlocSlug } from "../lib/mock-subject-catalog"
+ import {
+@@ -409,6 +410,7 @@ test("POST /api/mock-exams/availability enforces auth, sends no-store, and perfo
+           },
+         }
+       }
++      if (specifier === "@/lib/durable-mock-sittings") return { requiresVerifiedBankPolicy, VERIFIED_BANK_POLICY }
+       if (specifier === "@/lib/db-admin") {
+         return {
+           getAdminDb: () => ({
+@@ -460,6 +462,8 @@ test("POST /api/mock-exams/availability enforces auth, sends no-store, and perfo
+   assert.equal(payload.mockAttemptsConsumed, 0)
+   assert.equal(payload.providerCreditsUsed, 0)
+   assert.equal(payload.savedChoicesMutated, false)
+-  assert.deepEqual(payload.match.counts, { totalSaved: 5, available: 4, unavailable: 1, unverified: 0 })
++  assert.deepEqual(payload.match.counts, { totalSaved: 5, available: 0, unavailable: 0, unverified: 5 })
++  assert.equal((payload as any).startPolicy, VERIFIED_BANK_POLICY)
++  assert.equal((payload as any).catalogSource, "unverified")
+   assert.deepEqual(writeCalls, [])
+ })

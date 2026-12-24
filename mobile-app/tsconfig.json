@@ -1,0 +1,16 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "App.tsx",
+    "ConnectedApp.tsx",
+    "PreviewApp.tsx",
+    "index.ts",
+    "src/**/*.tsx",
+    "src/**/*.ts"
+  ]
+}

@@ -1,0 +1,128 @@
+diff --git a/supabase/migrations/0007_doc_patch_row_lock.sql b/supabase/migrations/0007_doc_patch_row_lock.sql
+new file mode 100644
+index 0000000..0d0333d
+--- /dev/null
++++ b/supabase/migrations/0007_doc_patch_row_lock.sql
+@@ -0,0 +1,43 @@
++-- Candidate migration: serialize existing document writes before reading the
++-- JSON payload and version. With the old SELECT then UPDATE by id, two callers
++-- can read the same committed version, wait at UPDATE, and the second write
++-- can overwrite the first's changes even with p_expected_version supplied.
++--
++-- Lock the row at the initial read. The second transaction observes the freshly
++-- committed version and receives the existing PT409 on stale expected version;
++-- plain merges without an expected version see the latest JSON. RLS, invoker
++-- permissions, protected-field triggers, arguments, grants and outputs remain.
++-- This does not change insertion behavior or resolve multi-document atomicity.
++begin;
++set local statement_timeout='10s';
++do $migration$
++declare
++  target regprocedure := 'public.doc_patch(text,text,text,jsonb,jsonb,boolean,bigint,boolean)'::regprocedure;
++  original text := pg_get_functiondef(target);
++  patched text;
++  before_read constant text := 'select data, version from public.%I where id = %L';
++  after_read constant text := 'select data, version from public.%I where id = %L for update';
++  previous_lock_timeout text := current_setting('lock_timeout');
++begin
++  -- Only patch the precise known prior definition. 0006 supplied PT409.
++  if strpos(original, '''PT409''') = 0 then
++    raise exception 'doc_patch stale-conflict migration must be applied first';
++  end if;
++  if cardinality(string_to_array(original, after_read)) = 2
++      and cardinality(string_to_array(original, before_read)) = 2 then
++    return;
++  end if;
++  if strpos(original, after_read) <> 0
++      or cardinality(string_to_array(original, before_read)) <> 2 then
++    raise exception 'Unexpected doc_patch read definition; refusing to replace it';
++  end if;
++  patched := replace(original, before_read, after_read);
++  perform set_config('lock_timeout','2s',true);
++  execute patched;
++  if pg_get_functiondef(target) <> patched then
++    raise exception 'Unexpected doc_patch definition after row-lock change';
++  end if;
++  perform set_config('lock_timeout',previous_lock_timeout,true);
++end
++$migration$;
++commit;
+diff --git a/tests/doc-patch-row-lock-concurrency.cjs b/tests/doc-patch-row-lock-concurrency.cjs
+new file mode 100644
+index 0000000..b4e5c18
+--- /dev/null
++++ b/tests/doc-patch-row-lock-concurrency.cjs
+@@ -0,0 +1,73 @@
++/** Run only against a fresh, isolated PostgreSQL cluster on loopback.
++ * Requires npm pg (or set AEROLEARN_PG_MODULE to a local installed pg module).
++ * Explicitly demonstrates the prior lost-update race and then verifies the
++ * candidate migration. Never run against a production or reused database.
++ */
++const assert=require('node:assert/strict');
++const fs=require('node:fs');
++const path=require('node:path');
++const {Client}=require(process.env.AEROLEARN_PG_MODULE||'pg');
++const url=process.env.AEROLEARN_DISPOSABLE_PG_URL;
++if(!url||process.env.AEROLEARN_FRESH_LOCAL_PG!=='1'||!/^postgresql:\/\/postgres@127\.0\.0\.1:\d+\/postgres$/.test(url))throw Error('A fresh disposable loopback database and explicit opt-in are required.');
++const root=path.resolve(__dirname,'..');
++const uid='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
++const patch=(c,id,version,f,v)=>c.query("select * from public.doc_patch('users',$1,null,'{}'::jsonb,$2::jsonb,false,$3,true)",[id,JSON.stringify([{f,op:'arrayUnion',v:[v]}]),version]);
++async function setup(c,as=uid){await c.query('begin');await c.query('set local role authenticated');await c.query("select set_config('request.jwt.claim.sub',$1,true)",[as]);}
++async function read(c,id=uid){const r=await c.query('select data,version from public.users where id=$1',[id]);return r.rows[0];}
++async function waitForBlocked(db,pid){
++ for(let n=0;n<100;n++){const res=await db.query('select wait_event_type from pg_stat_activity where pid=$1',[pid]);if(res.rows[0]?.wait_event_type==='Lock')return;await new Promise(r=>setTimeout(r,20));}
++ throw Error('Second writer did not reach the lock; concurrency test inconclusive.');
++}
++async function concurrent(db,c1,c2,version,first,second,expectConflict){
++ await setup(c1);await setup(c2);
++ let firstRes=await patch(c1,uid,version,'completedLessons',first);
++ assert.equal(firstRes.rowCount,1);
++ const pending=patch(c2,uid,version,'completedLessons',second).then(result=>({result}),error=>({error}));
++ await waitForBlocked(db,c2.processID);
++ await c1.query('commit');
++ const secondRes=await pending;
++ if(expectConflict){assert.equal(secondRes.error?.code,'PT409');await c2.query('rollback');return;}
++ if(secondRes.error)throw secondRes.error;
++ await c2.query('commit');
++}
++(async()=>{
++ const connections=[new Client({connectionString:url}),new Client({connectionString:url}),new Client({connectionString:url})];
++ const [db,c1,c2]=connections;
++ try {
++  await Promise.all(connections.map(c=>c.connect()));
++  assert.equal((await db.query("select to_regclass('public.users') is null as fresh")).rows[0].fresh,true);
++  await db.query(fs.readFileSync(path.join(root,'tests/fixtures/supabase-bootstrap.sql'),'utf8'));
++  const migrations=path.join(root,'supabase/migrations');
++  for(const name of fs.readdirSync(migrations).filter(n=>/^000[1-6]_.*\.sql$/.test(n)).sort())await db.query(fs.readFileSync(path.join(migrations,name),'utf8'));
++  await db.query("insert into public.users(id,data) values($1,$3::jsonb),($2,$3::jsonb)",[uid,other,JSON.stringify({role:'student',subscription:'basic',completedLessons:[],subjectsStudied:[]})]);
++  await concurrent(db,c1,c2,1,'before-A','before-B',false);
++  let row=await read(db);
++  assert.deepEqual(row.data.completedLessons,['before-B']);
++  console.log('PASS baseline reproduces lost update with concurrent expected-version writes');
++  await db.query("update public.users set data=jsonb_set(data,'{completedLessons}','[]'),version=1 where id=$1",[uid]);
++  const migration=fs.readFileSync(path.join(migrations,'0007_doc_patch_row_lock.sql'),'utf8');
++  const contractBefore=(await db.query("select proacl,prosecdef,provolatile,proargnames,proconfig,prorettype from pg_proc where oid='public.doc_patch(text,text,text,jsonb,jsonb,boolean,bigint,boolean)'::regprocedure")).rows[0];
++  await db.query(migration);await db.query(migration);
++  assert.deepEqual((await db.query("select proacl,prosecdef,provolatile,proargnames,proconfig,prorettype from pg_proc where oid='public.doc_patch(text,text,text,jsonb,jsonb,boolean,bigint,boolean)'::regprocedure")).rows[0],contractBefore);
++  console.log('PASS candidate idempotent; invoker/grants/arguments/result preserved');
++  await concurrent(db,c1,c2,1,'after-A','after-B',true);
++  row=await read(db);
++  assert.deepEqual(row.data.completedLessons,['after-A']);assert.equal(Number(row.version),2);
++  await setup(c2);await patch(c2,uid,2,'completedLessons','after-B');await c2.query('commit');
++  row=await read(db);assert.deepEqual(row.data.completedLessons,['after-A','after-B']);assert.equal(Number(row.version),3);
++  console.log('PASS stale second writer returns PT409; re-read retry preserves both completions');
++  await concurrent(db,c1,c2,null,'plain-C','plain-D',false);
++  row=await read(db);assert.deepEqual(row.data.completedLessons,['after-A','after-B','plain-C','plain-D']);assert.equal(Number(row.version),5);
++  console.log('PASS unversioned concurrent arrayUnion serializes and preserves both writes');
++  await setup(c1);await assert.rejects(patch(c1,other,1,'completedLessons','foreign'));await c1.query('rollback');
++  assert.deepEqual((await read(db,other)).data.completedLessons,[]);
++  await setup(c1);await assert.rejects(c1.query("select * from public.doc_patch('users',$1,null,'{\"role\":\"admin\"}', '[]',false,null,true)",[uid]),e=>e.code==='42501');await c1.query('rollback');
++  row=await read(db);assert.equal(row.data.role,'student');assert.equal(row.data.subscription,'basic');
++  console.log('PASS cross-account mutation denied and protected role guard retained');
++  await db.query('delete from public.users where id = any($1::text[])',[[uid,other]]);
++  for(const name of ['doc-patch-stale-conflict.sql','security-policies.sql','security-access.sql']){
++   const script=fs.readFileSync(path.join(root,'tests',name),'utf8').replace(/^\\set[^\n]*$/gm,'');
++   await db.query(script);console.log('PASS existing regression',name);
++  }
++ } finally {await Promise.allSettled(connections.map(c=>c.end()));}
++})().catch(e=>{console.error(e);process.exitCode=1;});

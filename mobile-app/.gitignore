@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist*/
+.env
+.env.*
+!.env.example
+*.p12
+*.jks
+*.keystore
+*.apk
+*.aab
+*.ipa
+*.log
+assets/
+android/app/src/main/res/drawable-*/splashscreen_logo.png
+android/app/src/main/res/mipmap-*/*.webp
+android/gradle/wrapper/gradle-wrapper.jar
