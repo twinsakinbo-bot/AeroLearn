@@ -5,7 +5,9 @@ import {getBackend,apiRequest,useBackend} from '../backend/client';
 import {tracks,subjectsForTrack,savedSubjects,savedBoards,classOf,strings,canReadLesson,normalizeLesson,sortLessons,saveOwnLessonCompletion,type Data,type LessonRecord} from '../backend/learning-contract';
 
 const st=StyleSheet.create({
- surface:{borderWidth:1,borderColor:'#DDE4EE',backgroundColor:C.white,borderRadius:16,padding:14,gap:10},
+ surface:{borderWidth:1,borderColor:'#E4ECF8',backgroundColor:'#FFFFFFEE',borderRadius:18,padding:14,gap:10},
+ homeGlass:{borderColor:'#FFFFFF',backgroundColor:'#F6FAFFE5',borderRadius:22,padding:16,gap:10},
+ homeAccent:{backgroundColor:'#E8F0FFDF',borderColor:'#FFFFFF'},
  accent:{backgroundColor:C.softBlue,borderColor:'#D5E2FC'},
  line:{flexDirection:'row',gap:9,alignItems:'center'},
  symbol:{width:40,height:40,borderRadius:13,backgroundColor:C.softBlue,alignItems:'center',justifyContent:'center'},
@@ -27,7 +29,7 @@ function Notice({title,body,action,onPress}:{title:string;body:string;action?:st
 }
 function Wait({label='Loading your study space…'}:{label?:string}){return <View style={[st.surface,st.line]}><ActivityIndicator color={C.blue}/><Body>{label}</Body></View>;}
 function Card({title,subtitle,icon,onPress}:{title:string;subtitle:string;icon:string;onPress:()=>void}){
- return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({pressed})=>[st.cell,pressed&&{opacity:.72}]}><Icon name={icon} size={22} color={C.blueDeep}/><Heading size="sm">{title}</Heading><Body size={11}>{subtitle}</Body></Pressable>;
+ return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({pressed})=>[{width:'48%',flexGrow:1},pressed&&{opacity:.72}]}><Glass enhanced style={[st.homeGlass,{minHeight:112,justifyContent:'space-between'}]}><View style={st.line}><Icon name={icon} size={20} color={C.blueDeep}/><Heading size="sm">{title}</Heading></View><Body size={12}>{subtitle}</Body></Glass></Pressable>;
 }
 function NoProfile(p:ScreenProps){const {loading,profile}=useBackend();return <Page title="Your study space" back={p.back}>{loading?<Wait/>:<Notice title="Finish your setup" body={profile?'Choose your subjects and class or exam before opening lessons.':'Sign in and load your saved profile first.'} action="Continue" onPress={()=>p.go(profile?'onboard-track':'login')}/>}</Page>}
 type Async<T>={key:string;loading:boolean;value:T|null;error:boolean};
@@ -69,8 +71,8 @@ function Home(p:ScreenProps){
  const primary=availableTracks[0]||'Study space';
  const mockEligible=profile.learningMode==='exam'?boards.some(b=>['JAMB','WAEC','NECO'].includes(b)):profile.learningMode==='school'&&classOf(profile)==='SS 3'&&boards.some(b=>b==='WAEC'||b==='NECO');
  return <Page eyebrow={primary.toUpperCase()} title={name?'Hi, '+name.split(/\s+/)[0]+'!':'Welcome to AeroLearn!'} subtitle="Ready for your next study session?">
-  <View style={[st.surface,{paddingVertical:12,flexDirection:'row',alignItems:'center',gap:10}]}>{[{label:'Streak',value:streak===null?'—':streak+' days',icon:'flame',color:C.orange},{label:'Lessons',value:completed===null?'—':String(completed),icon:'book',color:C.blue},{label:'XP',value:xp===null?'—':String(xp),icon:'star',color:C.green}].map(x=><View key={x.label} style={st.flex}><View style={st.line}><Icon name={x.icon} color={x.color} size={16}/><Body size={11}>{x.label}</Body></View><Heading size="md">{x.value}</Heading></View>)}</View>
-  <View style={[st.surface,st.accent]}><View style={st.line}><View style={st.symbol}><Icon name="book" color={C.blueDeep}/></View><View style={st.flex}><Label color={C.blueDeep}>YOUR LEARNING PATH</Label><Heading size="md">Continue learning</Heading><Body size={12}>{subjects.length?subjects.length+' saved '+(subjects.length===1?'subject':'subjects'):'Choose your subjects first.'}</Body></View></View><Button label={subjects.length?'Open lessons':'Choose subjects'} icon="arrow" onPress={()=>p.go(subjects.length?'learn':'onboard-track')}/></View>
+  <Glass enhanced style={[st.homeGlass,{paddingVertical:12,flexDirection:'row',alignItems:'center',gap:10}]}>{[{label:'Streak',value:streak===null?'—':streak+' days',icon:'flame',color:C.orange},{label:'Lessons',value:completed===null?'—':String(completed),icon:'book',color:C.blue},{label:'XP',value:xp===null?'—':String(xp),icon:'star',color:C.green}].map(x=><View key={x.label} style={st.flex}><View style={st.line}><Icon name={x.icon} color={x.color} size={16}/><Body size={11}>{x.label}</Body></View><Heading size="md">{x.value}</Heading></View>)}</Glass>
+  <Glass enhanced luminous tone="blue" style={[st.homeGlass,st.homeAccent]}><View style={st.line}><View style={st.symbol}><Icon name="book" color={C.blueDeep}/></View><View style={st.flex}><Label color={C.blueDeep}>YOUR LEARNING PATH</Label><Heading size="md">Continue learning</Heading><Body size={12}>{subjects.length?subjects.length+' saved '+(subjects.length===1?'subject':'subjects'):'Choose your subjects first.'}</Body></View></View><Button label={subjects.length?'Open lessons':'Choose subjects'} icon="arrow" onPress={()=>p.go(subjects.length?'learn':'onboard-track')}/></Glass>
   <Heading size="md">Keep learning</Heading><View style={st.grid}><Card title="Practice" subtitle="Revise your subjects" icon="target" onPress={()=>p.go('practice')}/>{mockEligible&&<Card title="Mock exams" subtitle="Check your eligibility and subjects" icon="clock" onPress={()=>p.go('mock-home')}/>}<Card title="Timetable" subtitle="Plan your study sessions" icon="calendar" onPress={()=>p.go('timetable')}/><Card title="Progress" subtitle="See your saved activity" icon="chart" onPress={()=>p.go('progress')}/></View>
  </Page>;
 }
