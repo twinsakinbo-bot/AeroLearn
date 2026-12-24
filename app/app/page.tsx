@@ -20,6 +20,8 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { JambDashboardNotes } from "@/components/learn/JambDashboardNotes"
+import { getJambDashboardSubjects } from "@/lib/jamb-dashboard-notes"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
@@ -90,6 +92,7 @@ export default function DashboardPage() {
   const router = useRouter()
 
   const [profile, setProfile] = useState<any>(null)
+  const [profileUid, setProfileUid] = useState<string | null>(null)
   const [nextLesson, setNextLesson] = useState<LessonRow | null>(null)
   const [subjectProgress, setSubjectProgress] = useState<Record<string, number>>({})
   const [publishedSubjects, setPublishedSubjects] = useState<string[]>([])
@@ -103,6 +106,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        setProfileUid(null)
         router.replace("/auth/login")
         return
       }
@@ -113,7 +117,9 @@ export default function DashboardPage() {
         const snap = await getDoc(doc(db, "users", user.uid))
         if (!snap.exists()) return
         const data = snap.data()
+        if (auth.currentUser?.uid !== user.uid) return
         setProfile(data)
+        setProfileUid(user.uid)
         const normalized = normalizeLearnerProfile(data)
         const flags = getLearnerJourneyFlags(normalized)
 
@@ -304,6 +310,9 @@ export default function DashboardPage() {
               Practice questions
             </Link>
           </div>
+          {journeyFlags.eligibleMockBoards.includes("JAMB") && profileUid && profileUid === auth.currentUser?.uid && (
+            <JambDashboardNotes subjects={getJambDashboardSubjects(normalized)} learnerKey={profileUid} />
+          )}
         </section>
       ) : (
         <section className="rounded-xl border border-hairline bg-surface p-6 sm:p-8">
