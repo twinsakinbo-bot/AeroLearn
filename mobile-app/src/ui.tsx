@@ -33,10 +33,10 @@ export function Body({children,color=C.muted,size=14,style}:{children:React.Reac
 export function Label({children,color=C.muted,style}:{children:React.ReactNode;color?:string;style?:StyleProp<TextStyle>}){return <Text style={[{fontSize:11,lineHeight:15,fontWeight:'800',letterSpacing:1,color},style]}>{children}</Text>}
 const pillColors={blue:[C.softBlue,C.blueDeep],orange:[C.softOrange,'#9A5017'],green:[C.softGreen,C.green],neutral:['#ECF1FA',C.muted],red:['#FFEAEE',C.red]};
 export function Pill({label,tone='neutral'}:{label:string;tone?:keyof typeof pillColors}){const [bg,c]=pillColors[tone]||pillColors.neutral;return <View style={{backgroundColor:bg,borderRadius:999,paddingHorizontal:10,paddingVertical:5,alignSelf:'flex-start'}}><Text style={{fontSize:11,lineHeight:14,fontWeight:'800',color:c}}>{label}</Text></View>}
-export function Glass({children,style,onPress,tone='light'}:{children:React.ReactNode;style?:StyleProp<ViewStyle>;onPress?:()=>void;tone?:'light'|'blue'|'plain'|'dark'}){
- const dark=tone==='dark',reduced=React.useContext(GlassPrefs),concept=React.useContext(ConceptChromeContext);
+export function Glass({children,style,onPress,tone='light',enhanced=false}:{children:React.ReactNode;style?:StyleProp<ViewStyle>;onPress?:()=>void;tone?:'light'|'blue'|'plain'|'dark';enhanced?:boolean}){
+ const dark=tone==='dark',reduced=React.useContext(GlassPrefs),concept=React.useContext(ConceptChromeContext)&&!enhanced;
  const solid:ViewStyle={backgroundColor:dark?C.navy:tone==='blue'?'#EEF3FC':C.white,borderColor:dark?'#294778':'#DFE7F2',borderRadius:18,shadowOpacity:0,shadowRadius:0,elevation:0};
- const inner=<View style={[s.glass,!concept&&!dark&&!reduced&&webGlass,dark&&s.dark,!concept&&tone==='plain'&&{backgroundColor:'#FFFFFFD9'},!concept&&tone==='blue'&&{backgroundColor:'#DDEAFF9D',borderColor:'#F7FAFF'},style,concept&&solid,!concept&&!dark&&reduced&&{backgroundColor:'#FFFFFF'}]}>
+ const inner=<View style={[s.glass,!concept&&!dark&&!reduced&&webGlass,dark&&s.dark,!concept&&tone==='plain'&&{backgroundColor:'#FFFFFFD9'},!concept&&tone==='blue'&&{backgroundColor:'#DDEAFF9D',borderColor:'#F7FAFF'},style,concept&&solid,!concept&&!dark&&reduced&&{backgroundColor:'#FFFFFF',borderColor:'#D6E2F5',shadowOpacity:0,elevation:0}]}>
   {!concept&&!dark&&!reduced&&<LinearGradient pointerEvents="none" colors={['#FFFFFF99','#FFFFFF12','#A8C7FF26']} locations={[0,.49,1]} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>}
   {!concept&&dark&&<LinearGradient pointerEvents="none" colors={['#122956','#23458C','#345EC2']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>}
   {children}

@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {View,Text,Pressable,Image,StyleSheet,Platform,StatusBar,AccessibilityInfo,ActivityIndicator,Animated,Easing,LayoutChangeEvent} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
+import {LinearGradient} from 'expo-linear-gradient';
 import {BackendProvider,getBackend,useBackend} from './src/backend/client';
 import {requiresLearningSetup} from './src/backend/auth-setup';
 import {connectedAuthScreens} from './src/screens/connected-auth';
@@ -66,6 +67,7 @@ function ConnectedContent(){
  const Screen=screen?.component||Unavailable;
  const displayError=!!uid&&!!error&&!ready;
  return <MotionPreferences value={reduceMotion}><GlassPreferences value={reduced}><ConceptChrome value={true}><FloatingNav value={nav||admin}><SafeAreaView style={s.phone} edges={Platform.OS==='web'?[]:['top','bottom']}>
+  {!reduced&&<LinearGradient pointerEvents="none" colors={['#F7FAFF','#F0F5FF','#FBFCFE']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>}
   <View style={s.brandbar}><Image source={require('./assets/wordmark.png')} style={s.brand} resizeMode="contain"/><View style={s.actions}>
    {isAdmin&&nav&&<Pressable accessibilityRole="button" accessibilityLabel="Open admin" onPress={()=>choose('admin-home')}><GlassControl style={s.headerIcon}><Icon name="shield" color={C.ink}/></GlassControl></Pressable>}
    {nav&&<Pressable accessibilityRole="button" accessibilityLabel="Open account and settings" onPress={()=>go('more')}><GlassControl style={s.headerIcon}><Icon name="user" color={C.ink}/></GlassControl></Pressable>}
@@ -76,8 +78,8 @@ function ConnectedContent(){
     {loading?<View style={s.center}><ActivityIndicator color={C.blue}/><Body>Checking your account…</Body></View>:displayError?<Page title="Could not load your account"><Body>We could not confirm your profile. Nothing has been changed.</Body><Button label="Try again" onPress={()=>void refreshProfile()}/><Button label="Sign out" variant="secondary" onPress={()=>void signOut().catch(()=>{})}/></Page>:
     <Screen key={String(uid||'signed-out')+':'+routeId} go={go} back={back} params={authIds.has(routeId)?(route.id===routeId?route.params:undefined):{...(route.id===routeId?route.params:{}),...p,screenTitle:screen?.title||routeId}} platform={os}/>}
   </RouteMotion>
-  {admin&&<MovingDock key="staff" tabs={staffTabs} active={staffActive} reduced={reduceMotion} choose={choose}/>}
-  {nav&&<MovingDock key="student" tabs={tabs} active={active} reduced={reduceMotion} choose={choose}/>}
+  {admin&&<MovingDock key="staff" tabs={staffTabs} active={staffActive} reduced={reduceMotion} solid={reduced} choose={choose}/>}
+  {nav&&<MovingDock key="student" tabs={tabs} active={active} reduced={reduceMotion} solid={reduced} choose={choose}/>}
  </SafeAreaView></FloatingNav></ConceptChrome></GlassPreferences></MotionPreferences>;
 }
 // Native-driver transitions affect only presentation, not state or the
@@ -96,7 +98,7 @@ function RouteMotion({routeId,reduced,children}:{routeId:string;reduced:boolean;
  return <Animated.View testID="route-motion" style={{flex:1,minHeight:0,opacity:v.interpolate({inputRange:[0,1],outputRange:[.68,1]}),transform:[{translateY:v.interpolate({inputRange:[0,1],outputRange:[8,0]})}]}}>{children}</Animated.View>
 }
 type DockTab={id:string;label:string;icon:string};
-function MovingDock({tabs,active,reduced,choose}:{tabs:DockTab[];active:string;reduced:boolean;choose:(id:string)=>void}){
+function MovingDock({tabs,active,reduced,solid,choose}:{tabs:DockTab[];active:string;reduced:boolean;solid:boolean;choose:(id:string)=>void}){
  const [width,setWidth]=useState(0);
  const x=useRef(new Animated.Value(0)).current;
  const measured=useRef(false);
@@ -107,10 +109,10 @@ function MovingDock({tabs,active,reduced,choose}:{tabs:DockTab[];active:string;r
  },[index,cell,width,reduced,x]);
  const layout=(e:LayoutChangeEvent)=>setWidth(e.nativeEvent.layout.width);
  return <LiquidDock><View style={s.dockInner} onLayout={layout}>
-   {width>0&&<Animated.View testID="moving-tab-highlight" pointerEvents="none" style={[s.activeGlass,{width:cell-4,transform:[{translateX:x}]}]}/>}
+   {width>0&&<Animated.View testID="moving-tab-highlight" pointerEvents="none" style={[s.activeGlass,solid&&s.activeGlassSolid,{width:cell-4,transform:[{translateX:x}]}]}/>}
    {tabs.map(t=><DockItem key={t.id} {...t} active={active===t.id} onPress={()=>choose(t.id)}/>)}
  </View></LiquidDock>
 }
-function DockItem({label,icon,active,onPress}:{label:string;icon:string;active:boolean;onPress:()=>void}){return <Pressable accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:active}} onPress={onPress} style={({pressed})=>[s.tab,pressed&&{opacity:.67}]}><Icon name={icon} size={21} color={active?C.blueDeep:C.muted}/><Text numberOfLines={1} style={{fontSize:10,fontWeight:active?'800':'600',color:active?C.blueDeep:C.muted}}>{label}</Text></Pressable>}
+function DockItem({label,icon,active,onPress}:{label:string;icon:string;active:boolean;onPress:()=>void}){return <Pressable accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:active}} onPress={onPress} style={({pressed})=>[s.tab,pressed&&{opacity:.67}]}><Icon name={icon} size={21} color={active?C.blueDeep:C.muted}/><Text numberOfLines={1} style={{fontSize:11,fontWeight:active?'800':'600',color:active?C.blueDeep:C.muted}}>{label}</Text></Pressable>}
 export default function ConnectedApp(){return <SafeAreaProvider><StatusBar barStyle="dark-content"/><BackendProvider><ConnectedContent/></BackendProvider></SafeAreaProvider>}
-const s=StyleSheet.create({phone:{flex:1,minHeight:0,backgroundColor:'#FBFCFE',overflow:'hidden'},brandbar:{height:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:18},brand:{width:128,height:35},actions:{flexDirection:'row',gap:7},headerIcon:{width:39,height:39},banner:{padding:10,backgroundColor:C.softOrange},center:{flex:1,alignItems:'center',justifyContent:'center',gap:12},tab:{minHeight:48,minWidth:46,flex:1,borderRadius:20,alignItems:'center',justifyContent:'center',gap:3,padding:3},dockInner:{flex:1,flexDirection:'row',alignItems:'center',position:'relative',minHeight:48},activeGlass:{position:'absolute',left:2,top:2,bottom:2,borderRadius:19,backgroundColor:'#FFFFFFD9',borderColor:'#FFFFFF',borderWidth:1,shadowColor:'#3D5690',shadowOffset:{width:0,height:2},shadowOpacity:.12,shadowRadius:5}});
+const s=StyleSheet.create({phone:{flex:1,minHeight:0,backgroundColor:'#F7FAFF',overflow:'hidden'},brandbar:{height:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:18},brand:{width:128,height:35},actions:{flexDirection:'row',gap:7},headerIcon:{width:39,height:39},banner:{padding:10,backgroundColor:C.softOrange},center:{flex:1,alignItems:'center',justifyContent:'center',gap:12},tab:{minHeight:50,minWidth:46,flex:1,borderRadius:20,alignItems:'center',justifyContent:'center',gap:3,padding:3},dockInner:{flex:1,flexDirection:'row',alignItems:'center',position:'relative',minHeight:48},activeGlass:{position:'absolute',left:2,top:2,bottom:2,borderRadius:19,backgroundColor:'#FFFFFFD9',borderColor:'#FFFFFF',borderWidth:1,shadowColor:'#3D5690',shadowOffset:{width:0,height:2},shadowOpacity:.12,shadowRadius:5},activeGlassSolid:{backgroundColor:'#E8F0FF',borderColor:'#AFC6FA',shadowOpacity:0,elevation:0}});

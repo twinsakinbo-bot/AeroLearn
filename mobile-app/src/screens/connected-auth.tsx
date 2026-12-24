@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {Platform, Pressable, StyleSheet, View, Text, Image, ImageSourcePropType, StyleProp, ViewStyle} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
-import {Body, Button, C, Field, Heading, Icon, Label, Page, Pill, Progress, subjectIcon, ScreenProps, ScreenSpec} from '../ui';
+import {Body, Button, C, Field, Glass, Heading, Icon, Label, Page, Pill, Progress, subjectIcon, ScreenProps, ScreenSpec} from '../ui';
 
 type Track = 'school' | 'exam';
 type Board = 'JAMB' | 'WAEC' | 'NECO' | 'BECE';
@@ -53,7 +53,8 @@ async function routeAfterSignIn(go:ScreenProps['go']){
 
 const styles=StyleSheet.create({
   stack:{gap:14}, small:{gap:8}, row:{flexDirection:'row',alignItems:'center',gap:10}, flex:{flex:1,minWidth:0},
-  surface:{padding:14,borderRadius:18,borderColor:'#DDE4EE',borderWidth:1,backgroundColor:'#FFFFFF',gap:8},
+  surface:{padding:14,borderRadius:18,borderColor:'#F6FAFF',borderWidth:1,backgroundColor:'#F7FAFFE8',gap:8},
+  welcomeFrame:{paddingVertical:5,paddingHorizontal:4,alignItems:'center',backgroundColor:'#EAF2FFB5',borderRadius:27},
   accentSurface:{backgroundColor:'#F2F6FF',borderColor:'#CBDBFD'},
   form:{gap:13,paddingVertical:2},
   notice:{padding:13,gap:5},
@@ -76,7 +77,7 @@ const styles=StyleSheet.create({
   summarySubjects:{flexDirection:'row',flexWrap:'wrap',gap:7},
 });
 function Surface({children,style,tone}:{children:React.ReactNode;style?:StyleProp<ViewStyle>;tone?:'light'|'blue'}){
-  return <View style={[styles.surface,tone==='blue'&&styles.accentSurface,style]}>{children}</View>
+  return <Glass enhanced tone={tone||'light'} style={[styles.surface,tone==='blue'&&styles.accentSurface,style]}>{children}</Glass>
 }
 function Intro({step,total=4,description}:{step:number;total?:number;description:string}){
   return <View style={styles.step}><View style={styles.stepRow}><Label>LEARNING SETUP</Label><Pill label={`Step ${step} / ${total}`} tone="blue"/></View><Progress value={step/total}/><Body size={13}>{description}</Body></View>;
@@ -121,7 +122,7 @@ function WelcomeArtwork(){
 function Welcome({go}:ScreenProps){
   return <Page>
     <View style={{gap:16,paddingTop:7}}>
-      <WelcomeArtwork/>
+      <Glass enhanced tone="blue" style={styles.welcomeFrame}><WelcomeArtwork/></Glass>
       <View style={{gap:7,alignItems:'flex-start'}}>
         <Label color={C.blueDeep}>WELCOME TO AEROLEARN</Label>
         <Heading size="xl">Ready for take-off?</Heading>
