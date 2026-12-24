@@ -122,7 +122,7 @@ function WelcomeArtwork(){
 function Welcome({go}:ScreenProps){
   return <Page>
     <View style={{gap:16,paddingTop:7}}>
-      <Glass enhanced tone="blue" style={styles.welcomeFrame}><WelcomeArtwork/></Glass>
+      <Glass enhanced luminous tone="blue" style={styles.welcomeFrame}><WelcomeArtwork/></Glass>
       <View style={{gap:7,alignItems:'flex-start'}}>
         <Label color={C.blueDeep}>WELCOME TO AEROLEARN</Label>
         <Heading size="xl">Ready for take-off?</Heading>
