@@ -785,3 +785,31 @@ select:-webkit-autofill {
   -webkit-box-shadow: 0 0 0 1000px rgb(var(--color-surface)) inset;
   caret-color: rgb(var(--color-fg));
 }
+
+/* ─── Seasonal Christmas lights ───────────────────────────────────────────── */
+@keyframes christmasTwinkle {
+  0%, 100% {
+    opacity: 1;
+    filter: brightness(1.1);
+  }
+  50% {
+    opacity: 0.45;
+    filter: brightness(0.75);
+  }
+}
+
+.christmas-bulb {
+  animation: christmasTwinkle 2.4s ease-in-out infinite;
+}
+
+.christmas-bulb-glow {
+  animation: christmasTwinkle 2.4s ease-in-out infinite;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-bulb,
+  .christmas-bulb-glow {
+    animation: none;
+  }
+}
