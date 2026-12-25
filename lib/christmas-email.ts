@@ -53,8 +53,7 @@ export function buildChristmasPromoEmail(input: {
         ),
     ) +
     emailParagraph(
-      "We also added a little Christmas magic on the site today — stop by to see the twinkling lights and falling snow " +
-        "(click anywhere to throw a snowball!).",
+      "We also added gentle falling snow on the site today to celebrate the season — stop by and check it out!",
       { small: true },
     )
 

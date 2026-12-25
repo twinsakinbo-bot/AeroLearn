@@ -8,14 +8,6 @@ import { HOLIDAY_PROMO_END_ISO } from "@/lib/holiday-promo"
 
 const STORAGE_KEY = "aerolearn-christmas-off-2026"
 
-const BULB_COLORS = [
-  { fill: "#EF4444", glow: "rgba(239, 68, 68, 0.75)" }, // festive red
-  { fill: "#FBBF24", glow: "rgba(251, 191, 36, 0.80)" }, // warm gold
-  { fill: "#22C55E", glow: "rgba(34, 197, 94, 0.75)" }, // emerald green
-  { fill: "#38BDF8", glow: "rgba(56, 189, 248, 0.75)" }, // winter blue
-  { fill: "#FEF3C7", glow: "rgba(254, 243, 199, 0.85)" }, // warm white
-]
-
 interface Flake {
   x: number
   y: number
@@ -39,15 +31,6 @@ interface Puff {
   maxLife: number
 }
 
-interface Snowball {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  r: number
-  trail: { x: number; y: number }[]
-}
-
 function isSeasonActive(): boolean {
   if (process.env.NEXT_PUBLIC_CHRISTMAS_THEME === "0") return false
   return Date.now() <= Date.parse(HOLIDAY_PROMO_END_ISO)
@@ -60,90 +43,10 @@ function isExcludedPath(pathname: string | null): boolean {
 }
 
 /**
- * Festive hanging Christmas string lights draped cleanly along the top edge.
- */
-function ChristmasLights() {
-  const swags = [0, 1, 2, 3, 4]
-  const bulbsPerSwag = 6
-
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-40 overflow-hidden select-none"
-      style={{ height: 46 }}
-    >
-      <div className="flex w-full">
-        {swags.map((swagIndex) => (
-          <svg
-            key={swagIndex}
-            viewBox="0 0 240 46"
-            preserveAspectRatio="none"
-            className="h-[46px] min-w-[20%] flex-1 overflow-visible"
-          >
-            {/* Dark green wire swooping smoothly */}
-            <path
-              d="M 0 3 Q 120 34 240 3"
-              fill="none"
-              stroke="rgba(20, 48, 32, 0.72)"
-              strokeWidth="2"
-            />
-            {Array.from({ length: bulbsPerSwag }).map((_, i) => {
-              const t = (i + 0.5) / bulbsPerSwag
-              // Quadratic Bezier point along M 0 3 Q 120 34 240 3
-              const bx = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * 120 + t * t * 240
-              const by = (1 - t) * (1 - t) * 3 + 2 * (1 - t) * t * 34 + t * t * 3
-              const color = BULB_COLORS[(swagIndex * bulbsPerSwag + i) % BULB_COLORS.length]
-              const delay = ((swagIndex * 7 + i * 3) % 10) * 0.28
-              const duration = 2.0 + ((swagIndex + i) % 4) * 0.45
-
-              return (
-                <g key={i} transform={`translate(${bx.toFixed(1)}, ${by.toFixed(1)})`}>
-                  {/* Socket */}
-                  <rect x="-2.5" y="-1" width="5" height="5" rx="1" fill="#1F2937" />
-                  {/* Bulb glow */}
-                  <circle
-                    cx="0"
-                    cy="8.5"
-                    r="11"
-                    fill={color.glow}
-                    className="christmas-bulb-glow"
-                    style={{
-                      animationDelay: `${delay.toFixed(2)}s`,
-                      animationDuration: `${duration.toFixed(2)}s`,
-                    }}
-                  />
-                  {/* Bulb glass */}
-                  <ellipse
-                    cx="0"
-                    cy="8.5"
-                    rx="4.2"
-                    ry="5.8"
-                    fill={color.fill}
-                    className="christmas-bulb"
-                    style={{
-                      animationDelay: `${delay.toFixed(2)}s`,
-                      animationDuration: `${duration.toFixed(2)}s`,
-                    }}
-                  />
-                  {/* Specular glint */}
-                  <ellipse cx="-1.3" cy="6.8" rx="1.1" ry="1.8" fill="rgba(255,255,255,0.75)" />
-                </g>
-              )
-            })}
-          </svg>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/**
- * Interactive falling snow, accumulating ground snowbank, and mouse/touch snowball play.
+ * Gentle falling snow with an accumulating ground snowbank and subtle mouse/touch wind interaction.
  *
  * - Snowflakes drift gently down and accumulate into a smooth heightmap bank along the bottom.
- * - Moving the mouse or finger swirls nearby flakes and kicks snow up from the drift.
- * - Clicking/tapping throws a snowball (following your drag direction, or up/across) that arcs
- *   with gravity, splashes into sparkling snow particles on landing, and builds the snowbank.
+ * - Moving the mouse or finger swirls nearby flakes and kicks snow puffs up from the drift.
  * - Completely non-blocking (`pointer-events-none`) so all links and buttons remain clickable.
  */
 export function ChristmasTheme() {
@@ -253,7 +156,6 @@ export function ChristmasTheme() {
     })
 
     const puffs: Puff[] = []
-    const snowballs: Snowball[] = []
 
     const addSnow = (x: number, amount: number) => {
       const center = Math.round(x / COL_W)
@@ -289,15 +191,12 @@ export function ChristmasTheme() {
       }
     }
 
-    // Pointer tracking for swirling snow, brushing drifts, and throwing snowballs.
+    // Pointer tracking for swirling falling snow and brushing drifts.
     let pointerX = -999
     let pointerY = -999
     let pointerVx = 0
     let pointerVy = 0
     let lastPointerTime = 0
-    let downX = 0
-    let downY = 0
-    let downTime = 0
 
     const onPointerMove = (event: PointerEvent) => {
       const now = performance.now()
@@ -310,7 +209,6 @@ export function ChristmasTheme() {
       pointerY = event.clientY
       lastPointerTime = now
 
-      // If brushing near the accumulated snowbank, scoop/kick snow puffs up!
       const groundY = height - bankHeightAt(pointerX)
       if (pointerY >= groundY - 26 && Math.hypot(pointerVx, pointerVy) > 2.2) {
         const idx = Math.max(0, Math.min(cols - 1, Math.round(pointerX / COL_W)))
@@ -323,51 +221,8 @@ export function ChristmasTheme() {
       }
     }
 
-    const onPointerDown = (event: PointerEvent) => {
-      downX = event.clientX
-      downY = event.clientY
-      downTime = performance.now()
-    }
-
-    const onPointerUp = (event: PointerEvent) => {
-      // Ignore clicks on the toggle button itself.
-      const target = event.target as HTMLElement | null
-      if (target?.closest?.("[data-christmas-toggle]")) return
-
-      const dx = event.clientX - downX
-      const dy = event.clientY - downY
-      const dt = Math.max(16, performance.now() - downTime)
-      const dist = Math.hypot(dx, dy)
-
-      // Dragging throws along drag direction; clicking tosses a playful snowball arc.
-      let vx: number
-      let vy: number
-      if (dist > 18 && dt < 650) {
-        vx = Math.max(-18, Math.min(18, (dx / dt) * 20))
-        vy = Math.max(-18, Math.min(-4, (dy / dt) * 20 - 3))
-      } else {
-        const dir = event.clientX < width / 2 ? 1 : -1
-        vx = dir * (2.5 + Math.random() * 4.5) + (Math.random() - 0.5) * 2
-        vy = -(5.5 + Math.random() * 4.2)
-      }
-
-      if (snowballs.length < 18) {
-        snowballs.push({
-          x: downX,
-          y: downY,
-          vx,
-          vy,
-          r: 6 + Math.random() * 3.5,
-          trail: [],
-        })
-      }
-      spawnBurst(downX, downY, 6, 0.7)
-    }
-
     window.addEventListener("resize", resize)
     window.addEventListener("pointermove", onPointerMove, { passive: true })
-    window.addEventListener("pointerdown", onPointerDown, { passive: true })
-    window.addEventListener("pointerup", onPointerUp, { passive: true })
 
     let rafId = 0
     let frame = 0
@@ -376,7 +231,6 @@ export function ChristmasTheme() {
       frame++
       ctx.clearRect(0, 0, width, height)
 
-      // Slowly decay pointer velocity.
       pointerVx *= 0.9
       pointerVy *= 0.9
 
@@ -394,7 +248,6 @@ export function ChristmasTheme() {
         flake.x += flake.vx + Math.sin(flake.wobble) * 0.45
         flake.y += flake.vy
 
-        // Mouse/touch wind push!
         const dx = flake.x - pointerX
         const dy = flake.y - pointerY
         const distSq = dx * dx + dy * dy
@@ -426,56 +279,7 @@ export function ChristmasTheme() {
 
       ctx.shadowBlur = 0
 
-      // 2. Update & draw thrown snowballs.
-      for (let i = snowballs.length - 1; i >= 0; i--) {
-        const ball = snowballs[i]
-        ball.trail.push({ x: ball.x, y: ball.y })
-        if (ball.trail.length > 10) ball.trail.shift()
-
-        ball.vy += 0.28 // gravity
-        ball.x += ball.vx
-        ball.y += ball.vy
-
-        // Draw powdery trail
-        for (let t = 0; t < ball.trail.length; t++) {
-          const pt = ball.trail[t]
-          const ratio = (t + 1) / ball.trail.length
-          ctx.beginPath()
-          ctx.arc(pt.x, pt.y, ball.r * ratio * 0.65, 0, Math.PI * 2)
-          ctx.fillStyle = `rgba(255, 255, 255, ${(ratio * 0.35).toFixed(2)})`
-          ctx.fill()
-        }
-
-        // Draw snowball
-        const grad = ctx.createRadialGradient(
-          ball.x - ball.r * 0.3,
-          ball.y - ball.r * 0.3,
-          ball.r * 0.15,
-          ball.x,
-          ball.y,
-          ball.r,
-        )
-        grad.addColorStop(0, "#FFFFFF")
-        grad.addColorStop(1, "#CBD5E1")
-        ctx.beginPath()
-        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2)
-        ctx.fillStyle = grad
-        ctx.shadowColor = "rgba(148, 163, 184, 0.5)"
-        ctx.shadowBlur = 6
-        ctx.fill()
-        ctx.shadowBlur = 0
-
-        const groundY = height - bankHeightAt(ball.x)
-        if (ball.y >= groundY || ball.x < -40 || ball.x > width + 40) {
-          if (ball.x >= 0 && ball.x <= width) {
-            addSnow(ball.x, 2.2)
-            spawnBurst(ball.x, groundY, 16, 1.15)
-          }
-          snowballs.splice(i, 1)
-        }
-      }
-
-      // 3. Update & draw snow burst puffs.
+      // 2. Update & draw snow burst puffs from brushing the drift.
       for (let i = puffs.length - 1; i >= 0; i--) {
         const p = puffs[i]
         p.life++
@@ -498,7 +302,7 @@ export function ChristmasTheme() {
         ctx.fill()
       }
 
-      // 4. Draw accumulating snowbank along the bottom.
+      // 3. Draw accumulating snowbank along the bottom.
       ctx.beginPath()
       ctx.moveTo(0, height)
       for (let i = 0; i < cols; i++) {
@@ -516,7 +320,6 @@ export function ChristmasTheme() {
       ctx.fillStyle = snowGrad
       ctx.fill()
 
-      // Soft frosty top rim highlight
       ctx.beginPath()
       for (let i = 0; i < cols; i++) {
         const x = i * COL_W
@@ -537,8 +340,6 @@ export function ChristmasTheme() {
       window.cancelAnimationFrame(rafId)
       window.removeEventListener("resize", resize)
       window.removeEventListener("pointermove", onPointerMove)
-      window.removeEventListener("pointerdown", onPointerDown)
-      window.removeEventListener("pointerup", onPointerUp)
     }
   }, [active, reducedMotion])
 
@@ -546,7 +347,6 @@ export function ChristmasTheme() {
 
   return (
     <>
-      {enabled && <ChristmasLights />}
       {enabled && !reducedMotion && (
         <canvas
           ref={canvasRef}
@@ -558,8 +358,8 @@ export function ChristmasTheme() {
         type="button"
         data-christmas-toggle="true"
         onClick={toggleTheme}
-        aria-label={enabled ? "Turn off Christmas snow and lights" : "Turn on Christmas snow and lights"}
-        title={enabled ? "Turn off snow & lights (click anywhere to throw snowballs!)" : "Turn on Christmas snow & lights"}
+        aria-label={enabled ? "Turn off falling snow" : "Turn on falling snow"}
+        title={enabled ? "Turn off falling snow" : "Turn on falling snow"}
         className="fixed bottom-20 left-3 z-50 inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface/90 px-3 py-1.5 text-caption font-semibold text-foreground shadow-md backdrop-blur transition hover:border-accent/40 hover:bg-surface sm:bottom-4"
       >
         {enabled ? (
