@@ -100,16 +100,16 @@ export function ChristmasTheme() {
     const COL_W = 4
     let cols = Math.ceil(width / COL_W) + 1
     let bank = new Float32Array(cols)
-    const maxBankHeight = () => (width < 640 ? 44 : 66)
+    const maxBankHeight = () => (width < 640 ? 28 : 42)
 
     const seedGentleDrift = () => {
-      const base = width < 640 ? 8 : 13
+      const base = width < 640 ? 5 : 8
       for (let i = 0; i < cols; i++) {
         const wave =
-          Math.sin(i * 0.045) * 4 +
-          Math.cos(i * 0.11 + 1.2) * 2.5 +
-          Math.sin(i * 0.02 + 2.4) * 3
-        bank[i] = Math.max(4, base + wave)
+          Math.sin(i * 0.045) * 2.5 +
+          Math.cos(i * 0.11 + 1.2) * 1.5 +
+          Math.sin(i * 0.02 + 2.4) * 2
+        bank[i] = Math.max(3, base + wave)
       }
     }
 
@@ -139,18 +139,18 @@ export function ChristmasTheme() {
     resize()
     if (bank.every((v) => v === 0)) seedGentleDrift()
 
-    const flakeCount = width < 640 ? 75 : 140
+    const flakeCount = width < 640 ? 65 : 120
     const flakes: Flake[] = Array.from({ length: flakeCount }, () => {
       const depth = Math.random()
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        r: 1.2 + depth * 3.1,
-        vy: 0.55 + depth * 1.45,
-        vx: (Math.random() - 0.5) * 0.4,
+        r: 0.7 + depth * 1.4,
+        vy: 0.45 + depth * 1.15,
+        vx: (Math.random() - 0.5) * 0.35,
         wobble: Math.random() * Math.PI * 2,
-        wobbleSpeed: 0.012 + Math.random() * 0.024,
-        alpha: 0.45 + depth * 0.5,
+        wobbleSpeed: 0.012 + Math.random() * 0.022,
+        alpha: 0.4 + depth * 0.5,
         depth,
       }
     })
@@ -177,16 +177,16 @@ export function ChristmasTheme() {
       for (let i = 0; i < count; i++) {
         if (puffs.length > 260) break
         const angle = -Math.PI * Math.random() * 1.05 - Math.PI * 0.02
-        const speed = (1.4 + Math.random() * 3.8) * power
+        const speed = (1.2 + Math.random() * 3.0) * power
         puffs.push({
           x,
           y,
           vx: Math.cos(angle) * speed * (Math.random() < 0.5 ? 1 : -1) * 0.9,
-          vy: Math.sin(angle) * speed - 0.8,
-          r: 1.6 + Math.random() * 3.4,
-          alpha: 0.75 + Math.random() * 0.25,
+          vy: Math.sin(angle) * speed - 0.6,
+          r: 1.0 + Math.random() * 1.8,
+          alpha: 0.7 + Math.random() * 0.25,
           life: 0,
-          maxLife: 38 + Math.random() * 36,
+          maxLife: 34 + Math.random() * 30,
         })
       }
     }
@@ -273,7 +273,7 @@ export function ChristmasTheme() {
         ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2)
         ctx.fillStyle = `rgba(255, 255, 255, ${flake.alpha.toFixed(2)})`
         ctx.shadowColor = "rgba(186, 230, 253, 0.65)"
-        ctx.shadowBlur = flake.r > 2.6 ? 5 : 2
+        ctx.shadowBlur = flake.r > 1.7 ? 2.5 : 1
         ctx.fill()
       }
 
