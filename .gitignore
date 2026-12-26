@@ -85,3 +85,4 @@ pids
 
 .next/
 public/downloads/*.exe
+.review-data.json

@@ -507,7 +507,7 @@ export default function SignupPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
-                placeholder="At least 6 characters"
+                placeholder="6+ characters · 1 uppercase · 1 number · 1 symbol"
                 className="input-premium pl-10 pr-11"
               />
               <button

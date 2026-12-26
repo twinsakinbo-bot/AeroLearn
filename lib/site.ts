@@ -54,5 +54,9 @@ export const EMAIL_LOGO_WIDTH = 88
 export const EMAIL_LOGO_HEIGHT = 86
 
 
-/** Preferred public host for search metadata. App, auth, and email URLs remain unchanged. */
-export const SEO_SITE_URL = "https://www.aerolearn.name.ng"
+/** Preferred public host for search metadata and canonicalisation.
+ * Derived from SITE_URL so metadata, sitemap and JSON-LD can never diverge
+ * from each other or from the email/logo origin (see the note at the top of
+ * this file about two spellings of one origin).
+ */
+export const SEO_SITE_URL = `https://www.${SITE_HOST}`
