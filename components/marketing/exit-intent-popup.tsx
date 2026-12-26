@@ -123,7 +123,7 @@ export function ExitIntentPopup() {
         </div>
 
         <p className="mt-4 text-center text-caption text-muted">
-          Join 2,847+ students preparing for WAEC, NECO &amp; JAMB
+          WAEC, NECO &amp; JAMB preparation in one place.
         </p>
       </div>
     </div>

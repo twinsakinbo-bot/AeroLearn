@@ -42,11 +42,17 @@ describe("public marketing copy honesty", () => {
     }
   })
 
-  it("keeps pricing aligned to Up to 2 per week and ₦2,500", () => {
+  it("keeps pricing aligned to the enforced free-tier limits and ₦2,500", () => {
     const pricing = readFileSync(resolve(ROOT, "app/pricing/page.tsx"), "utf8")
-    assert.ok(pricing.includes("Up to 2 per week"), "pricing page should state Up to 2 per week")
+    assert.ok(pricing.includes("2 a week"), "pricing page should state the 2 mocks a week limit")
     assert.ok(pricing.includes("₦2,500"), "pricing page should preserve ₦2,500 Pro price")
-    assert.ok(pricing.includes("Your chosen subjects"), "pricing page should align free subject row")
+    assert.ok(pricing.includes("Up to 9"), "pricing page should state the real saved-subject cap")
+    assert.ok(pricing.includes("2 AI sets a day"), "pricing page should state the real AI quota")
+  })
+
+  it("keeps the exit-intent popup free of fabricated user counts", () => {
+    const popup = readFileSync(resolve(ROOT, "components/marketing/exit-intent-popup.tsx"), "utf8")
+    assert.equal(popup.includes("2,847"), false, "popup must not invent a student count")
   })
 
   it("keeps the removed calculator route deleted", () => {
