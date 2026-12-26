@@ -79,7 +79,7 @@ const JSON_LD = {
   "@type": "EducationalOrganization",
   name: "AeroLearn",
   url: SITE_URL,
-  logo: siteUrl("/aerolearn_logo.svg"),
+  logo: siteUrl("/aerolearn-logo-email.png"),
   description:
     "AeroLearn is a learning platform for Nigerian secondary school students preparing for WAEC, NECO and JAMB.",
   knowsAbout: ["WAEC", "NECO", "JAMB", "Secondary School Education", "Nigerian Curriculum"],

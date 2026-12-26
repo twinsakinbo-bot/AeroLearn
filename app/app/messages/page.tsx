@@ -89,7 +89,7 @@ const AI_BOT_ID = "ai-bot"
 const AI_BOT = {
   id: AI_BOT_ID,
   displayName: "AeroLearn AI Assistant",
-  photoURL: "/aerolearn_logo.svg",
+  photoURL: "/aerolearn-logo-email.png",
   isOnline: true,
 }
 

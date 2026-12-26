@@ -24,6 +24,7 @@ import {
 import { AuthDivider, AuthShell, GoogleMark } from "@/components/auth/auth-shell"
 import {
   BackButton,
+  ChoiceGroup,
   ChoicePill,
   DEPARTMENT_META,
   GOALS,
@@ -589,18 +590,20 @@ export default function SignupPage() {
 
       {step === "goal" && (
         <div className="animate-fade-in">
-          <div className="space-y-3">
-            {GOALS.map((goal) => (
-              <OptionRow
-                key={goal.id}
-                active={learningMode === goal.id}
-                onClick={() => setLearningMode(goal.id)}
-                icon={goal.icon}
-                title={goal.title}
-                desc={goal.desc}
-              />
-            ))}
-          </div>
+          <ChoiceGroup legend="What are you here for?">
+            <div className="space-y-3">
+              {GOALS.map((goal) => (
+                <OptionRow
+                  key={goal.id}
+                  active={learningMode === goal.id}
+                  onClick={() => setLearningMode(goal.id)}
+                  icon={goal.icon}
+                  title={goal.title}
+                  desc={goal.desc}
+                />
+              ))}
+            </div>
+          </ChoiceGroup>
           <div className="mt-7 flex gap-3">
             <BackButton onClick={() => setStep("account")} />
             <button type="button" onClick={handleNextFromGoal} className="btn-primary btn-lg flex-1">
@@ -624,12 +627,12 @@ export default function SignupPage() {
             />
           </IconField>
 
-          <div>
-            <p className="mb-2.5 text-overline uppercase text-subtle">Junior secondary</p>
+          <ChoiceGroup legend="Junior secondary" legendClassName="mb-2.5 text-overline uppercase text-subtle">
             <div className="grid grid-cols-3 gap-2.5">
               {JSS_LEVELS.map((level) => (
                 <ChoicePill
                   key={level}
+                  radio
                   active={classLevel === level}
                   onClick={() => setClassLevel(level)}
                 >
@@ -637,14 +640,14 @@ export default function SignupPage() {
                 </ChoicePill>
               ))}
             </div>
-          </div>
+          </ChoiceGroup>
 
-          <div>
-            <p className="mb-2.5 text-overline uppercase text-subtle">Senior secondary</p>
+          <ChoiceGroup legend="Senior secondary" legendClassName="mb-2.5 text-overline uppercase text-subtle">
             <div className="grid grid-cols-3 gap-2.5">
               {SS_LEVELS.map((level) => (
                 <ChoicePill
                   key={level}
+                  radio
                   active={classLevel === level}
                   onClick={() => setClassLevel(level)}
                 >
@@ -652,7 +655,7 @@ export default function SignupPage() {
                 </ChoicePill>
               ))}
             </div>
-          </div>
+          </ChoiceGroup>
 
           {isJSS3 && (
             <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border border-hairline bg-surface-sunken p-3 text-body-sm text-foreground">
@@ -672,11 +675,10 @@ export default function SignupPage() {
           )}
 
           {isSS3 && (
-            <div>
-              <p className="field-label">Exams you are sitting (optional)</p>
-              <p className="mb-2 text-caption text-muted">
-                Pick WAEC, NECO, both, or leave unchecked for class lessons only.
-              </p>
+            <ChoiceGroup
+              legend="Exams you are sitting (optional)"
+              description="Pick WAEC, NECO, both, or leave unchecked for class lessons only."
+            >
               <div className="grid grid-cols-2 gap-2.5">
                 {(["WAEC", "NECO"] as const).map((board) => (
                   <ChoicePill
@@ -688,7 +690,7 @@ export default function SignupPage() {
                   </ChoicePill>
                 ))}
               </div>
-            </div>
+            </ChoiceGroup>
           )}
 
           <div className="flex gap-3 pt-1">
@@ -731,17 +733,18 @@ export default function SignupPage() {
 
       {step === "exam" && (
         <div className="animate-fade-in space-y-5">
-          <div className="grid grid-cols-2 gap-2.5">
-            {EXAM_TYPES.map((exam) => (
-              <ChoicePill key={exam} active={examType === exam} onClick={() => pickPrimaryExam(exam)}>
-                {exam}
-              </ChoicePill>
-            ))}
-          </div>
+          <ChoiceGroup legend="Which exam are you sitting?" legendClassName="sr-only">
+            <div className="grid grid-cols-2 gap-2.5">
+              {EXAM_TYPES.map((exam) => (
+                <ChoicePill key={exam} radio active={examType === exam} onClick={() => pickPrimaryExam(exam)}>
+                  {exam}
+                </ChoicePill>
+              ))}
+            </div>
+          </ChoiceGroup>
 
           {examType && examType !== "Other" && (
-            <div>
-              <p className="field-label">Also sitting another exam? (optional)</p>
+            <ChoiceGroup legend="Also sitting another exam? (optional)">
               <div className="grid grid-cols-2 gap-2.5">
                 {(examType === "JAMB" ? (["WAEC", "NECO"] as const) : examType === "WAEC" ? (["JAMB", "NECO"] as const) : (["JAMB", "WAEC"] as const)).map((board) => (
                   <ChoicePill
@@ -753,7 +756,7 @@ export default function SignupPage() {
                   </ChoicePill>
                 ))}
               </div>
-            </div>
+            </ChoiceGroup>
           )}
 
           <div className="mt-7 flex gap-3">
@@ -784,16 +787,18 @@ export default function SignupPage() {
             </p>
           )}
 
-          <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-            {availableSubjects.map((subject) => (
-              <SubjectToggle
-                key={subject}
-                selected={selectedSubjects.includes(subject)}
-                onClick={() => toggleSubject(subject)}
-                label={jambSelected && subject === "English Language" ? "English Language (required)" : subject}
-              />
-            ))}
-          </div>
+          <ChoiceGroup legend="Choose your subjects" legendClassName="sr-only">
+            <div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              {availableSubjects.map((subject) => (
+                <SubjectToggle
+                  key={subject}
+                  selected={selectedSubjects.includes(subject)}
+                  onClick={() => toggleSubject(subject)}
+                  label={jambSelected && subject === "English Language" ? "English Language (required)" : subject}
+                />
+              ))}
+            </div>
+          </ChoiceGroup>
 
           <div className="mt-7 flex gap-3">
             <BackButton onClick={backFromSubjects} />

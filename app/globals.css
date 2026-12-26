@@ -470,12 +470,18 @@
     @apply w-full rounded-sm border-2 border-hairline bg-surface px-4 py-3
            text-body font-medium text-foreground placeholder:font-normal
            placeholder:text-subtle
-           transition-[border-color,box-shadow] duration-150
-           focus:outline-none;
+           transition-[border-color,box-shadow] duration-150;
+  }
+  /* Keep the product-wide :focus-visible outline; the faint 18%-alpha halo
+     alone failed contrast for keyboard focus. */
+  .input-premium:focus-visible {
+    outline: 3px solid rgb(var(--color-ring));
+    outline-offset: 2px;
+    border-color: rgb(var(--color-ring));
   }
   .input-premium:focus {
     border-color: rgb(var(--color-ring));
-    box-shadow: 0 0 0 4px rgb(var(--color-ring) / 0.18);
+    box-shadow: 0 0 0 4px rgb(var(--color-ring) / 0.35);
   }
   .input-premium:disabled {
     @apply cursor-not-allowed bg-surface-sunken text-muted;
