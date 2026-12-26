@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { auth, onAuthStateChanged } from "@/lib/auth"
 import { arrayUnion, collection, db, doc, getDoc, getDocs, increment, limit, query, serverTimestamp, setDoc, updateDoc, where } from "@/lib/db"
-import { Award, BookOpen, Calculator, Check, ChevronLeft, ChevronRight, Loader2, Lock, Timer, Trophy, X, XCircle } from "lucide-react"
+import { Award, BookOpen, Calculator, Check, ChevronLeft, ChevronRight, Grid, Loader2, Lock, Minus, Timer, Trophy, X, XCircle } from "lucide-react"
 import Link from "next/link"
 
 import { ExamCalculator } from "@/components/mock-exams/ExamCalculator"
@@ -110,6 +110,7 @@ const OPTION_CLASSES = {
   selected: "border-accent bg-accent/[0.06] ring-1 ring-accent",
   correct: "border-success bg-success/[0.06]",
   wrong: "border-danger bg-danger/[0.06]",
+  dimmed: "border-hairline bg-surface opacity-40",
 }
 
 const LETTER_CLASSES = {
@@ -117,6 +118,7 @@ const LETTER_CLASSES = {
   selected: "bg-accent text-white dark:text-ink-950",
   correct: "bg-success text-white",
   wrong: "bg-danger text-white",
+  dimmed: "bg-surface-sunken text-subtle",
 }
 
 function formatTime(seconds: number) {
@@ -145,6 +147,8 @@ export default function MockExamsPage() {
   const [timeRemaining, setTimeRemaining] = useState(0)
   const [fetching, setFetching] = useState(false)
   const [score, setScore] = useState(0)
+  /** Mobile question navigator drawer; the desktop aside is always visible. */
+  const [navOpen, setNavOpen] = useState(false)
 
   const [banner, setBanner] = useState<Banner | null>(null)
   /**
@@ -564,6 +568,7 @@ export default function MockExamsPage() {
 
   const reset = () => {
     setShowCalculator(false)
+    setNavOpen(false)
     submittedRef.current = false
     resultIdRef.current = ""
     setState("config")
@@ -579,6 +584,7 @@ export default function MockExamsPage() {
 
   if (state === "results") {
     const percent = Math.round((score / Math.max(questions.length, 1)) * 100)
+    const answeredCount = questions.filter((q) => q.id && answers[q.id] !== undefined).length
     return (
       <div className="animate-fade-in">
         <PageHeader eyebrow="Mock exam" title="Results" onBack={reset} backLabel="Back to setup" />
@@ -591,7 +597,15 @@ export default function MockExamsPage() {
           <h2 className="mt-4 text-h2 font-semibold text-foreground">
             {score} of {questions.length} correct
           </h2>
-          <p className="mt-2 text-body text-muted">That is {percent}%.</p>
+          <p className="mt-2 text-body text-muted">
+            That is {percent}%.{" "}
+            <span className="font-semibold text-foreground">
+              {answeredCount} of {questions.length} answered
+            </span>
+            {questions.length - answeredCount > 0 && (
+              <span className="font-semibold text-muted"> — {questions.length - answeredCount} left blank</span>
+            )}
+          </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" onClick={reset} className="btn-secondary">
               Take another mock
@@ -612,20 +626,24 @@ export default function MockExamsPage() {
               const options = optionsOf(q)
               const correct = correctLetterOf(q)
               const userAnswer = q.id ? answers[q.id] ?? null : null
+              const blank = userAnswer === null
               const isCorrect = correct && userAnswer === correct
+              const reviewTone = blank ? "neutral" : isCorrect ? "correct" : "wrong"
               return (
                 <li
                   key={q.id}
                   className={cn(
                     "card p-4 sm:p-5",
-                    isCorrect ? "border-success/30 bg-success/[0.04]" : "border-danger/30 bg-danger/[0.04]",
+                    reviewTone === "correct" ? "border-success/30 bg-success/[0.04]" :
+                    reviewTone === "wrong" ? "border-danger/30 bg-danger/[0.04]" : "border-hairline bg-surface-sunken",
                   )}
                 >
                   <div className="flex items-start gap-3">
                     <span
                       className={cn(
                         "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-caption font-semibold",
-                        isCorrect ? "bg-success/[0.12] text-success" : "bg-danger/[0.12] text-danger",
+                        reviewTone === "correct" ? "bg-success/[0.12] text-success" :
+                        reviewTone === "wrong" ? "bg-danger/[0.12] text-danger" : "bg-surface text-muted",
                       )}
                     >
                       {idx + 1}
@@ -634,17 +652,22 @@ export default function MockExamsPage() {
                       <h3 className="text-body font-semibold leading-relaxed text-foreground">
                         {richText(questionText(q))}
                       </h3>
+                      {blank && (
+                        <p className="mt-1 text-caption text-muted">Not answered — no choice was selected</p>
+                      )}
                     </div>
-                    {isCorrect ? (
+                    {reviewTone === "correct" ? (
                       <Check size={20} className="shrink-0 text-success" aria-hidden="true" />
-                    ) : (
+                    ) : reviewTone === "wrong" ? (
                       <X size={20} className="shrink-0 text-danger" aria-hidden="true" />
+                    ) : (
+                      <Minus size={20} className="shrink-0 text-muted" aria-hidden="true" />
                     )}
                   </div>
 
                   <ul className="mt-4 grid gap-2 sm:grid-cols-2">
                     {options.map((option) => {
-                      const tone = optionTone(option, userAnswer, correct, true)
+                      const tone = blank ? "dimmed" : optionTone(option, userAnswer, correct, true)
                       return (
                         <li key={option.letter}>
                           <div
@@ -668,10 +691,16 @@ export default function MockExamsPage() {
                     })}
                   </ul>
 
-                  {!isCorrect && q.explanation && (
+                  {!blank && q.explanation && (
                     <div className="mt-4 rounded-lg border border-accent/30 bg-accent/[0.04] p-4 text-body-sm text-muted">
                       <strong className="font-semibold text-foreground">Why:</strong>{" "}
                       {richText(q.explanation)}
+                    </div>
+                  )}
+                  {blank && (
+                    <div className="mt-4 rounded-lg border border-accent/30 bg-accent/[0.04] p-4 text-body-sm text-muted">
+                      <strong className="font-semibold text-foreground">Tip:</strong>{" "}
+                      answer every question even if you guess — a blank is always marked wrong.
                     </div>
                   )}
                 </li>
@@ -713,6 +742,15 @@ export default function MockExamsPage() {
           </div>
 
           <button type="button" onClick={() => setShowCalculator(true)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-accent" aria-label="Open practice calculator" title="Open practice calculator"><Calculator size={18} aria-hidden="true" /></button>
+          <button
+            type="button"
+            onClick={() => setNavOpen(true)}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-muted transition-colors hover:bg-surface-hover hover:text-foreground lg:hidden"
+            aria-label="Open question navigator"
+            title="Question navigator"
+          >
+            <Grid size={18} aria-hidden="true" />
+          </button>
           <span
             className={cn(
               "shrink-0 rounded-lg border px-3 py-1.5 text-caption font-semibold tabular-nums",
@@ -778,8 +816,9 @@ export default function MockExamsPage() {
           </ul>
         </div>
 
-        {/* Navigator sidebar */}
-        <aside className="card p-4 fixed bottom-20 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] sm:bottom-6 md:right-8">
+        {/* Question navigator: static sidebar on desktop, bottom drawer on phones,
+            so it never overlays the answer options on small screens. */}
+        <aside className="card hidden p-4 fixed bottom-6 right-8 z-40 w-80 lg:block" aria-label="Question navigator">
           <h2 className="mb-3 text-caption font-semibold uppercase tracking-wide text-muted">
             Question navigator
           </h2>
@@ -815,6 +854,72 @@ export default function MockExamsPage() {
             Submit exam
           </button>
         </aside>
+
+        {navOpen && (
+          <div
+            className="fixed inset-0 z-50 lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Question navigator"
+          >
+            <button
+              type="button"
+              aria-label="Close navigator"
+              onClick={() => setNavOpen(false)}
+              className="absolute inset-0 bg-ink-950/50 backdrop-blur-sm"
+            />
+            <div className="absolute inset-x-0 bottom-0 max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-hairline bg-surface p-5 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-h4 font-bold text-foreground">Question navigator</h2>
+                <button
+                  type="button"
+                  onClick={() => setNavOpen(false)}
+                  aria-label="Close navigator"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-hairline text-muted"
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="grid grid-cols-6 gap-2">
+                {questions.map((q, idx) => {
+                  const answered = q.id ? !!answers[q.id] : false
+                  const active = idx === index
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      aria-current={active ? "step" : undefined}
+                      onClick={() => {
+                        setIndex(idx)
+                        setNavOpen(false)
+                      }}
+                      className={cn(
+                        "flex min-h-[44px] items-center justify-center rounded-lg border text-caption font-semibold tabular-nums",
+                        active
+                          ? "border-accent bg-accent text-white dark:text-ink-950"
+                          : answered
+                            ? "border-accent/40 bg-accent/[0.06] text-accent"
+                            : "border-hairline bg-surface-sunken text-muted",
+                      )}
+                    >
+                      {idx + 1}
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNavOpen(false)
+                  submit()
+                }}
+                className="btn-primary mt-4 w-full"
+              >
+                Submit exam
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Footer navigation */}
         <div className="fixed bottom-20 left-0 right-0 z-40 bg-gradient-to-t from-surface via-surface to-transparent p-4 sm:bottom-6 md:pl-64">
