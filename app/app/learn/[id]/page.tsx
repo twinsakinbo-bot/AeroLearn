@@ -117,7 +117,11 @@ export default function LessonViewPage() {
   const [cardsError, setCardsError] = useState("")
 
   const [done, setDone] = useState(false)
+  /* True when the page opened already-completed from the profile, so the card
+     can say "Already completed" instead of claiming a fresh +10 XP was banked. */
+  const [alreadyCompleted, setAlreadyCompleted] = useState(false)
   const [completing, setCompleting] = useState(false)
+  const [completeError, setCompleteError] = useState("")
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -131,7 +135,10 @@ export default function LessonViewPage() {
           const data = snap.data()
           setProfile(data)
           const completed = data.completedLessons
-          if (Array.isArray(completed) && completed.includes(id)) setDone(true)
+          if (Array.isArray(completed) && completed.includes(id)) {
+            setDone(true)
+            setAlreadyCompleted(true)
+          }
         }
       } catch (err) {
         console.error("Failed to check your progress:", err)
@@ -207,6 +214,7 @@ export default function LessonViewPage() {
     if (!user || !lesson?.id || done) return
 
     setCompleting(true)
+    setCompleteError("")
     try {
       // Server-resolved so two tabs cannot overwrite each other's totals, and
       // arrayUnion makes a second click a no-op rather than a duplicate entry.
@@ -219,6 +227,7 @@ export default function LessonViewPage() {
       setDone(true)
     } catch (err) {
       console.error("Failed to record the lesson:", err)
+      setCompleteError("Your progress couldn't be saved. Check your connection and try again.")
     } finally {
       setCompleting(false)
     }
@@ -455,9 +464,16 @@ export default function LessonViewPage() {
           </h2>
           <p className="mt-1 text-body-sm text-muted">
             {done
-              ? `Banked: +${XP_PER_LESSON} XP and +${COINS_PER_LESSON} coins.`
+              ? alreadyCompleted
+                ? "Already completed. Great work coming back to it."
+                : `Banked: +${XP_PER_LESSON} XP and +${COINS_PER_LESSON} coins.`
               : `Mark it done to bank +${XP_PER_LESSON} XP and +${COINS_PER_LESSON} coins.`}
           </p>
+          {completeError && (
+            <p role="alert" className="mt-2 text-body-sm font-medium text-danger">
+              {completeError}
+            </p>
+          )}
         </div>
 
         {done ? (

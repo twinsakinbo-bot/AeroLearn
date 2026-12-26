@@ -473,16 +473,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/app" aria-label="AeroLearn dashboard" className="flex items-center">
           <Logo showText />
         </Link>
-        {isPro ? (
-          <Link href="/app/profile" aria-label="My profile">
+        <div className="flex items-center gap-2">
+          {!isPro && (
+            <Link href="/app/upgrade" className="btn-primary btn-sm rounded-full">
+              <Crown size={13} aria-hidden="true" />
+              Go Pro
+            </Link>
+          )}
+          <Link href="/app/profile" aria-label="My profile" className="rounded-full">
             <Avatar src={photo} initials={initials} />
           </Link>
-        ) : (
-          <Link href="/app/upgrade" className="btn-primary btn-sm rounded-full">
-            <Crown size={13} aria-hidden="true" />
-            Go Pro
-          </Link>
-        )}
+        </div>
       </header>
 
       {drawerOpen && (

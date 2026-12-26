@@ -102,8 +102,22 @@ export default function LoginPage() {
   const [confirmationNotice, setConfirmationNotice] = useState("")
   const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([])
   const [showSaved, setShowSaved] = useState(false)
+  /* The account picker is deliberately "sticky": when the page has a session
+   * and the user explicitly asked to switch accounts, don't bounce them back
+   * into the app the moment auth state resolves. */
+  const [stayOnPicker, setStayOnPicker] = useState(false)
 
   const cookieChoice = useCookieChoice()
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get("switch") === "1") {
+        setStayOnPicker(true)
+        setShowSaved(true)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (cookieChoice !== "optional") {
@@ -117,6 +131,8 @@ export default function LoginPage() {
       if (parsed?.length) {
         setSavedAccounts(parsed)
         setShowSaved(true)
+        // A saved-account picker is on screen; don't auto-bounce past it.
+        setStayOnPicker(true)
       }
     } catch {
       // Unreadable storage is not worth reporting — the form still works.
@@ -151,6 +167,11 @@ export default function LoginPage() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user || !active) return
 
+      // The account picker exists to let a signed-in student switch accounts.
+      // If they opened /auth/login?switch=1 or are picking from a saved list,
+      // stay here instead of bouncing them into the previous account.
+      if (stayOnPicker) return
+
       // The auth event can win the race with getRedirectResult after Google
       // returns. Check the profile here too instead of always bypassing setup.
       try {
@@ -165,7 +186,7 @@ export default function LoginPage() {
       active = false
       unsubscribe()
     }
-  }, [router])
+  }, [router, stayOnPicker])
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault()

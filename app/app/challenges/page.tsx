@@ -153,6 +153,10 @@ export default function ChallengesPage() {
   const [starting, setStarting] = useState<string | null>(null)
   const [error, setError] = useState("")
   const [claimError, setClaimError] = useState("")
+  const [loadError, setLoadError] = useState("")
+  /* null = unknown yet; [] = profile loaded but has no saved subjects. */
+  const [savedSubjects, setSavedSubjects] = useState<readonly string[] | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   const [active, setActive] = useState<Challenge | null>(null)
   const [questions, setQuestions] = useState<StoredQuestion[]>([])
@@ -200,6 +204,7 @@ export default function ChallengesPage() {
           items = await fetchChallenges()
         }
         const normalized = normalizeLearnerProfile(profileSnap.exists() ? profileSnap.data() : null)
+        setSavedSubjects(normalized.subjects)
         const scoped =
           normalized.subjects.length > 0
             ? items.filter((item) => isSubjectAllowedForLearner(normalized, item.subject))
@@ -207,12 +212,13 @@ export default function ChallengesPage() {
         setChallenges(scoped)
       } catch (err) {
         console.error("Failed to load the challenges:", err)
+        setLoadError("We couldn't load the challenges. Check your connection and try again.")
       } finally {
         setLoading(false)
       }
     })
     return () => unsubscribe()
-  }, [])
+  }, [reloadKey])
 
   const start = async (challenge: Challenge) => {
     setError("")
@@ -524,13 +530,43 @@ export default function ChallengesPage() {
       )}
 
       {challenges.length === 0 ? (
-        <EmptyState
-          icon={Trophy}
-          title="No challenge is running"
-          description="Challenges are posted by an admin, and none has gone up yet. Practice pays 10 XP and 5 coins per correct answer in the meantime."
-          actionText="Go to practice"
-          actionHref="/app/practice"
-        />
+        loadError ? (
+          <div className="flex flex-col items-center rounded-xl border border-dashed border-hairline bg-surface-sunken/50 px-6 py-14 text-center">
+            <h2 className="text-h4 font-semibold text-foreground">Challenges couldn&apos;t load</h2>
+            <p className="mt-2 max-w-sm text-body-sm text-muted">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoadError("")
+                setLoading(true)
+                setReloadKey((k) => k + 1)
+              }}
+              className="btn-primary mt-6"
+            >
+              Try again
+            </button>
+          </div>
+        ) : savedSubjects !== null && savedSubjects.length === 0 ? (
+          <EmptyState
+            icon={Trophy}
+            title="Pick your subjects first"
+            description="Challenges are matched to the subjects you're studying. Choose them in Settings and any open challenge will appear here."
+            actionText="Choose subjects"
+            actionHref="/app/settings"
+          />
+        ) : (
+          <EmptyState
+            icon={Trophy}
+            title="No challenge is running"
+            description={
+              savedSubjects !== null && savedSubjects.length > 0
+                ? "No open challenge matches your saved subjects right now. Practice pays 10 XP and 5 coins per correct answer in the meantime."
+                : "Challenges are posted by an admin, and none has gone up yet. Practice pays 10 XP and 5 coins per correct answer in the meantime."
+            }
+            actionText="Go to practice"
+            actionHref="/app/practice"
+          />
+        )
       ) : (
         <ul className="grid animate-fade-in gap-4 sm:grid-cols-2">
           {challenges.map((challenge) => {

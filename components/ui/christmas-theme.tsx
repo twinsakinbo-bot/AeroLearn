@@ -360,7 +360,7 @@ export function ChristmasTheme() {
         onClick={toggleTheme}
         aria-label={enabled ? "Turn off falling snow" : "Turn on falling snow"}
         title={enabled ? "Turn off falling snow" : "Turn on falling snow"}
-        className="fixed bottom-20 left-3 z-50 inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface/90 px-3 py-1.5 text-caption font-semibold text-foreground shadow-md backdrop-blur transition hover:border-accent/40 hover:bg-surface sm:bottom-4"
+        className="fixed bottom-20 left-3 z-50 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-hairline bg-surface/90 px-3 py-1.5 text-caption font-semibold text-foreground shadow-md backdrop-blur transition hover:border-accent/40 hover:bg-surface sm:bottom-4"
       >
         {enabled ? (
           <>
