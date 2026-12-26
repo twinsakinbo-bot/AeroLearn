@@ -374,14 +374,14 @@ export default function CommunityPage() {
     try {
       const status = await friendAction("request", person.id)
 
-      /* They had already asked me, so the request went straight through. */
+      /* They had already asked me, so the request went straight through.
+         Patch the person's row in place rather than reloading the whole board. */
       if (status === "friends") {
         setFriends((current) =>
           current.includes(person.id) ? current : [...current, person.id],
         )
         setRequests((current) => current.filter((entry) => entry.id !== person.id))
         setBanner({ tone: "success", text: `${person.displayName} is now a friend.` })
-        await load(uid)
         return
       }
 
@@ -416,7 +416,12 @@ export default function CommunityPage() {
         setFriends((current) =>
           current.includes(person.id) ? current : [...current, person.id],
         )
-        await load(uid)
+        /* The person is already in hand — add them to the board in place instead
+           of re-pulling the whole school roster and global leaderboard. */
+        setSchoolBoard((current) => {
+          if (current.some((entry) => entry.id === person.id)) return current
+          return [...current, person].sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0))
+        })
       }
       setBanner({
         tone: "success",

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { auth, onAuthStateChanged, signOut, type User } from "@/lib/auth"
-import { db, doc, type DocumentData, getDoc, setDoc } from "@/lib/db"
+import { collection, db, doc, type DocumentData, getDoc, onSnapshot, query, setDoc, where } from "@/lib/db"
 import { needsLearningSetup } from "@/lib/onboarding"
 import {
   ChevronDown,
@@ -257,6 +257,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [streakMoment, setStreakMoment] = useState<number | null>(null)
+  /* Count of the student's conversations flagged unread. Nothing ever wrote
+     `unreadMessagesCount` on the profile, so the badge was dead; the real
+     signal lives on each conversation's `unreadBy`. */
+  const [unreadCount, setUnreadCount] = useState(0)
   const drawerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -338,6 +342,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     })
     return () => unsubscribe()
   }, [router])
+
+  /* Live unread-conversation count for the Messages badge. Mirrors the query
+     /app/messages uses (`participants array-contains uid`); a conversation is
+     unread for this student when their uid is in `unreadBy`. */
+  useEffect(() => {
+    if (!user) return
+    const q = query(collection(db, "conversations"), where("participants", "array-contains", user.uid))
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const rows = snapshot.docs.map((d) => d.data() as { unreadBy?: string[] })
+        setUnreadCount(rows.filter((row) => row.unreadBy?.includes(user.uid)).length)
+      },
+      (error) => console.error("Failed to watch unread conversations:", error),
+    )
+    return () => unsubscribe()
+  }, [user])
 
   // Any navigation closes whatever was open.
   useEffect(() => {
@@ -456,7 +477,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const learnerNavGroups = getNavGroupsForLearner({
     showMockExamsNav: learnerJourney.showMockExamsNav,
   })
-  const unread: number = userProfile?.unreadMessagesCount || 0
+  const unread: number = unreadCount
   const streak: number = userProfile?.streak || 0
   const xp: number = userProfile?.xp || 0
 
