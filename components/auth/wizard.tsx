@@ -140,16 +140,19 @@ export function ChoicePill({
   active,
   onClick,
   children,
+  radio = false,
 }: {
   active: boolean
   onClick: () => void
   children: React.ReactNode
+  /** Exclusive groups expose radio semantics; multi-select keeps aria-pressed. */
+  radio?: boolean
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-pressed={active}
+      {...(radio ? { role: "radio", "aria-checked": active } : { "aria-pressed": active })}
       className={cn(
         "rounded-lg border px-3 py-2.5 text-body-sm font-semibold transition-colors",
         active
@@ -159,6 +162,29 @@ export function ChoicePill({
     >
       {children}
     </button>
+  )
+}
+
+/** Labelled group: gives screen readers the set name and that it is one choice. */
+export function ChoiceGroup({
+  legend,
+  description,
+  children,
+  className,
+  legendClassName,
+}: {
+  legend: React.ReactNode
+  description?: React.ReactNode
+  children: React.ReactNode
+  className?: string
+  legendClassName?: string
+}) {
+  return (
+    <fieldset className={className}>
+      <legend className={legendClassName ?? "field-label mb-2"}>{legend}</legend>
+      {description && <p className="mb-2 text-caption text-muted">{description}</p>}
+      {children}
+    </fieldset>
   )
 }
 

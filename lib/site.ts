@@ -34,18 +34,11 @@ export function siteUrl(path: string): string {
 }
 
 /**
- * The logo for email templates.
- *
- * Every template pointed at `/icon.png`, which does not exist in `public/` — so
- * the welcome, verification and password-reset emails all rendered a broken
- * image.
- *
- * This is `public/aerolearn_logo.svg`, the site logo, transcoded to PNG at 2× the
- * display box. Same artwork, same pixels — that file is not really a vector, it
- * is a 202 KB SVG wrapping one base64 PNG, so nothing is lost. It has to be a
- * PNG because Gmail and Outlook both refuse to render an SVG in an `<img>`, and
- * at 31 KB instead of 202 KB it does not cost a student on mobile data anything
- * to see it.
+ * The AeroLearn mark — sourced from the same 31 KB PNG the header logo and
+ * email templates use (176×172, the original artwork; the old 202 KB
+ * `aerolearn_logo.svg` was just that PNG base64-wrapped, so nothing is lost).
+ * Gmail and Outlook refuse SVG in an `<img>`, and 31 KB instead of 202 KB is
+ * what a student on mobile data pays for the logo on every page.
  */
 export const EMAIL_LOGO_URL = siteUrl("/aerolearn-logo-email.png")
 

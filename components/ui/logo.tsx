@@ -27,7 +27,7 @@ export function Logo({
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <Image
-        src="/aerolearn_logo.svg"
+        src="/aerolearn-logo-email.png"
         alt=""
         width={px}
         height={px}
