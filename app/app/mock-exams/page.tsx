@@ -90,6 +90,21 @@ import { cn } from "@/lib/utils"
 const EXAM_TYPES = ["JAMB", "WAEC", "NECO"] as const
 const SUBJECT_CAP = 4
 
+/* Legacy timed mock persists its paper, answers and absolute deadline here so
+   a reload or phone screen-lock does not lose the sitting (the staged runner
+   already survives reload). Cleared on submit or exit. */
+const LEGACY_MOCK_STORAGE_KEY = "aerolearn-legacy-mock-attempt"
+
+type PersistedLegacyMock = {
+  questions: StoredQuestion[]
+  answers: Record<string, OptionLetter>
+  index: number
+  deadline: number
+  examType: string
+  selectedSubjects: string[]
+  resultId: string
+}
+
 type ExamState = "config" | "active" | "results"
 type Banner = { tone: "success" | "error"; text: string }
 
@@ -181,6 +196,7 @@ export default function MockExamsPage() {
   const submitRef = useRef<(timeExpired?: boolean) => void>(() => {})
   const submittedRef = useRef(false)
   const resultIdRef = useRef("")
+  const deadlineRef = useRef(0)
 
   const checkAvailability = useCallback(async (board?: MockExamBoard) => {
     const currentUser = auth.currentUser
@@ -425,12 +441,73 @@ export default function MockExamsPage() {
     return () => unsubscribe()
   }, [router, checkAvailability, loadStagedOverview])
 
-  /* Timer always calls the latest submit function. */
+  /* Timer always calls the latest submit function. Remaining time is derived
+     from an absolute deadline so a reload or screen-lock does not reset it. */
   useEffect(() => {
     if (state !== "active") return
-    const timer = setInterval(() => setTimeRemaining((seconds) => Math.max(0, seconds - 1)), 1000)
+    const tick = () => {
+      const remaining = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
+      setTimeRemaining(remaining)
+    }
+    tick()
+    const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
   }, [state])
+
+  const persistLegacyMock = useCallback(
+    (patch: Partial<PersistedLegacyMock>) => {
+      if (typeof window === "undefined") return
+      try {
+        const raw = window.localStorage.getItem(LEGACY_MOCK_STORAGE_KEY)
+        const current: Partial<PersistedLegacyMock> = raw ? JSON.parse(raw) : {}
+        window.localStorage.setItem(
+          LEGACY_MOCK_STORAGE_KEY,
+          JSON.stringify({ ...current, ...patch }),
+        )
+      } catch {
+        // Storage blocked (private mode): reload persistence is best-effort.
+      }
+    },
+    [],
+  )
+  const clearLegacyMock = useCallback(() => {
+    if (typeof window === "undefined") return
+    try {
+      window.localStorage.removeItem(LEGACY_MOCK_STORAGE_KEY)
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  /* Restore an unfinished legacy mock after a reload / screen-lock. */
+  useEffect(() => {
+    if (loading || typeof window === "undefined") return
+    try {
+      const raw = window.localStorage.getItem(LEGACY_MOCK_STORAGE_KEY)
+      if (!raw) return
+      const saved = JSON.parse(raw) as PersistedLegacyMock
+      if (!Array.isArray(saved.questions) || saved.questions.length === 0) return
+      const remaining = Math.round((saved.deadline - Date.now()) / 1000)
+      if (remaining <= 0) {
+        clearLegacyMock()
+        return
+      }
+      setQuestions(saved.questions)
+      setAnswers(saved.answers ?? {})
+      setIndex(saved.index ?? 0)
+      setExamType(saved.examType ?? "JAMB")
+      setSelectedSubjects(saved.selectedSubjects ?? [])
+      setTimeRemaining(remaining)
+      deadlineRef.current = saved.deadline
+      resultIdRef.current = saved.resultId || crypto.randomUUID()
+      submittedRef.current = false
+      setState("active")
+    } catch {
+      clearLegacyMock()
+    }
+    // Only on first load after auth settles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading])
 
   useEffect(() => {
     if (state === "active" && timeRemaining === 0) submitRef.current(true)
@@ -501,10 +578,21 @@ export default function MockExamsPage() {
       setQuestions(pool)
       submittedRef.current = false
       resultIdRef.current = crypto.randomUUID()
+      const deadline = Date.now() + pool.length * 60 * 1000
+      deadlineRef.current = deadline
       setAnswers({})
       setIndex(0)
       setTimeRemaining(pool.length * 60)
       setState("active")
+      persistLegacyMock({
+        questions: pool,
+        answers: {},
+        index: 0,
+        deadline,
+        examType: activeExamType,
+        selectedSubjects,
+        resultId: resultIdRef.current,
+      })
 
       if (!subscription?.isPro) {
         const quotaPatch = buildLegacyWeeklyMockProfilePatch(userProfile)
@@ -525,7 +613,11 @@ export default function MockExamsPage() {
   const select = (letter: OptionLetter) => {
     const qid = questions[index]?.id
     if (!qid) return
-    setAnswers((prev) => ({ ...prev, [qid]: letter }))
+    setAnswers((prev) => {
+      const next = { ...prev, [qid]: letter }
+      persistLegacyMock({ answers: next })
+      return next
+    })
   }
 
   const submit = (timeExpired = false) => {
@@ -535,6 +627,7 @@ export default function MockExamsPage() {
       if (!confirmed) return
     }
     submittedRef.current = true
+    clearLegacyMock()
 
     const totalScore = scoreAnswers(questions, answers)
     setScore(totalScore)
@@ -566,11 +659,19 @@ export default function MockExamsPage() {
 
   submitRef.current = submit
 
+  /* Keep the saved cursor in step with navigation so a reload reopens the same
+     question. */
+  useEffect(() => {
+    if (state === "active") persistLegacyMock({ index })
+  }, [index, state, persistLegacyMock])
+
   const reset = () => {
     setShowCalculator(false)
     setNavOpen(false)
     submittedRef.current = false
     resultIdRef.current = ""
+    deadlineRef.current = 0
+    clearLegacyMock()
     setState("config")
     setSelectedSubjects([])
     setQuestions([])
