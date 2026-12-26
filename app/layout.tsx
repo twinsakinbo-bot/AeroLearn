@@ -21,6 +21,9 @@ const nunito = localFont({
   weight: "600 900",
   style: "normal",
   display: "swap",
+  /* Headings only: don't let the display face compete with the body font for
+     preload bandwidth on slow connections. */
+  preload: false,
   variable: "--font-display",
 })
 

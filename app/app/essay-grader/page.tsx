@@ -249,7 +249,7 @@ export default function EssayGraderPage() {
             {image ? (
               <figure className="relative overflow-hidden rounded-xl border border-hairline">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image} alt="The answer you photographed" className="h-64 w-full object-cover" />
+                <img src={image} alt="The answer you photographed" loading="lazy" decoding="async" width={640} height={480} className="h-64 w-full object-cover" />
                 <button
                   type="button"
                   onClick={() => setImage(null)}

@@ -63,6 +63,16 @@ export function ChristmasTheme() {
     } catch {
       // Ignore storage errors in private browsing.
     }
+    /* On low-end phones (<= 4 cores) default the decorative snow off: the
+       toggle is still there for anyone who wants it. */
+    const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency : undefined
+    if (typeof cores === "number" && cores > 0 && cores <= 4) {
+      try {
+        if (window.localStorage.getItem(STORAGE_KEY) !== "0") setEnabled(false)
+      } catch {
+        setEnabled(false)
+      }
+    }
     const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)")
     if (mq) {
       setReducedMotion(mq.matches)
@@ -95,7 +105,9 @@ export function ChristmasTheme() {
 
     let width = window.innerWidth
     let height = window.innerHeight
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    /* Decorative layer: 1x backing store is plenty and cuts fill cost ~4x on
+       DPR-2 phones. */
+    const dpr = 1
 
     const COL_W = 4
     let cols = Math.ceil(width / COL_W) + 1
@@ -139,7 +151,33 @@ export function ChristmasTheme() {
     resize()
     if (bank.every((v) => v === 0)) seedGentleDrift()
 
-    const flakeCount = width < 640 ? 65 : 120
+    /* One pre-rendered soft dot, drawn with drawImage. Per-flake shadowBlur was
+       the single most expensive call on low-end phones (software blur per
+       arc); a sprite gives the same soft look for one blit. */
+    const flakeSprite = document.createElement("canvas")
+    const spriteSize = 32
+    flakeSprite.width = spriteSize
+    flakeSprite.height = spriteSize
+    const spriteCtx = flakeSprite.getContext("2d")
+    if (spriteCtx) {
+      const g = spriteCtx.createRadialGradient(16, 16, 0, 16, 16, 16)
+      g.addColorStop(0, "rgba(255,255,255,1)")
+      g.addColorStop(0.55, "rgba(255,255,255,0.85)")
+      g.addColorStop(1, "rgba(255,255,255,0)")
+      spriteCtx.fillStyle = g
+      spriteCtx.fillRect(0, 0, spriteSize, spriteSize)
+    }
+
+    let snowGrad: CanvasGradient | null = null
+    const buildSnowGrad = () => {
+      snowGrad = ctx.createLinearGradient(0, height - maxBankHeight(), 0, height)
+      snowGrad.addColorStop(0, "rgba(255, 255, 255, 0.96)")
+      snowGrad.addColorStop(0.55, "rgba(241, 245, 249, 0.94)")
+      snowGrad.addColorStop(1, "rgba(226, 232, 240, 0.96)")
+    }
+    buildSnowGrad()
+
+    const flakeCount = width < 640 ? 45 : 90
     const flakes: Flake[] = Array.from({ length: flakeCount }, () => {
       const depth = Math.random()
       return {
@@ -221,13 +259,23 @@ export function ChristmasTheme() {
       }
     }
 
-    window.addEventListener("resize", resize)
+    const onResize = () => {
+      resize()
+      snowGrad = null
+    }
+    window.addEventListener("resize", onResize)
     window.addEventListener("pointermove", onPointerMove, { passive: true })
 
     let rafId = 0
     let frame = 0
+    let lastTick = 0
 
-    const tick = () => {
+    const tick = (now: number) => {
+      rafId = window.requestAnimationFrame(tick)
+      /* Throttle to ~30fps and skip painting while the tab is hidden. */
+      if (document.visibilityState !== "visible") return
+      if (now - lastTick < 32) return
+      lastTick = now
       frame++
       ctx.clearRect(0, 0, width, height)
 
@@ -269,15 +317,12 @@ export function ChristmasTheme() {
           continue
         }
 
-        ctx.beginPath()
-        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(255, 255, 255, ${flake.alpha.toFixed(2)})`
-        ctx.shadowColor = "rgba(186, 230, 253, 0.65)"
-        ctx.shadowBlur = flake.r > 1.7 ? 2.5 : 1
-        ctx.fill()
+        const size = flake.r * 3.2
+        ctx.globalAlpha = flake.alpha
+        ctx.drawImage(flakeSprite, flake.x - size / 2, flake.y - size / 2, size, size)
       }
 
-      ctx.shadowBlur = 0
+      ctx.globalAlpha = 1
 
       // 2. Update & draw snow burst puffs from brushing the drift.
       for (let i = puffs.length - 1; i >= 0; i--) {
@@ -313,10 +358,7 @@ export function ChristmasTheme() {
       ctx.lineTo(width, height)
       ctx.closePath()
 
-      const snowGrad = ctx.createLinearGradient(0, height - maxBankHeight(), 0, height)
-      snowGrad.addColorStop(0, "rgba(255, 255, 255, 0.96)")
-      snowGrad.addColorStop(0.55, "rgba(241, 245, 249, 0.94)")
-      snowGrad.addColorStop(1, "rgba(226, 232, 240, 0.96)")
+      if (!snowGrad) snowGrad = ctx.createLinearGradient(0, height - maxBankHeight(), 0, height)
       ctx.fillStyle = snowGrad
       ctx.fill()
 
@@ -330,15 +372,13 @@ export function ChristmasTheme() {
       ctx.strokeStyle = "rgba(224, 242, 254, 0.9)"
       ctx.lineWidth = 2
       ctx.stroke()
-
-      rafId = window.requestAnimationFrame(tick)
     }
 
     rafId = window.requestAnimationFrame(tick)
 
     return () => {
       window.cancelAnimationFrame(rafId)
-      window.removeEventListener("resize", resize)
+      window.removeEventListener("resize", onResize)
       window.removeEventListener("pointermove", onPointerMove)
     }
   }, [active, reducedMotion])

@@ -247,7 +247,7 @@ function LinkPreview({ url }: { url: string }) {
     >
       {data.image && (
         /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={data.image} alt="" className="h-28 w-full border-b border-hairline object-cover" />
+        <img src={data.image} alt="" loading="lazy" decoding="async" width={384} height={112} className="h-28 w-full border-b border-hairline object-cover" />
       )}
       <span className="block p-3">
         <span className="block truncate text-body-sm font-semibold text-foreground">{data.title}</span>
@@ -1398,6 +1398,10 @@ export default function MessagesPage() {
                               <img
                                 src={msg.mediaUrl}
                                 alt="Shared image"
+                                loading="lazy"
+                                decoding="async"
+                                width={640}
+                                height={480}
                                 className="max-h-80 w-full object-cover"
                               />
                             </span>
