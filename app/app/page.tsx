@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { auth, onAuthStateChanged } from "@/lib/auth"
 import { collection, db, doc, getDoc, getDocs, query, where } from "@/lib/db"
-import confetti from "canvas-confetti"
+import type confetti from "canvas-confetti"
 import {
   Award,
   BookOpen,
@@ -79,10 +79,12 @@ function greetingFor(hour: number) {
 }
 
 /* Canvas confetti sits outside CSS, so the reduced-motion override in
-   globals.css cannot reach it. Check the preference directly. */
-function celebrate(options: confetti.Options) {
+   globals.css cannot reach it. Load it on demand so it never ships in the
+   initial dashboard bundle (most visits never trigger a celebration). */
+async function celebrate(options: confetti.Options) {
   if (typeof window === "undefined") return
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+  const { default: confetti } = await import("canvas-confetti")
   confetti(options)
 }
 

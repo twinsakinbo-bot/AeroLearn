@@ -34,7 +34,7 @@ const GROUPS: { heading: string; rows: { feature: string; free: Cell; pro: Cell 
   {
     heading: "AI",
     rows: [
-      { feature: "AI chat tutor", free: "2 questions per topic", pro: "5 questions per topic" },
+      { feature: "AI chat tutor", free: "2 questions a day", pro: "Unlimited" },
       { feature: "AI essay grading", free: false, pro: true },
       { feature: "Personalised study plan", free: false, pro: true },
     ],
@@ -57,7 +57,11 @@ const FAQS = [
   },
   {
     q: "How do I pay?",
-    a: "Bank transfer. The upgrade page shows our account details — transfer the exact amount and upload a screenshot of the receipt. A 24-hour Trust Pass unlocks Pro immediately while a person checks the payment.",
+    a: "Bank transfer. The upgrade page shows our account details — transfer the exact amount and upload a screenshot of the receipt. You get 24 hours of full Pro access straight away while a person reviews your payment.",
+  },
+  {
+    q: "What is your refund policy?",
+    a: "If something goes wrong, you have 7 days to request a refund. See the full policy.",
   },
   {
     q: "Does it renew automatically?",

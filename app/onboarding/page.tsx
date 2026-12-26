@@ -430,7 +430,9 @@ export default function OnboardingPage() {
       } catch {
         // Ignore storage error.
       }
-      await sendWelcomeEmail(user, user.displayName || "Student")
+      /* Fire-and-forget: the profile is already saved and the student should
+         reach the app even if the email API is slow or down. */
+      void sendWelcomeEmail(user, user.displayName || "Student")
       router.replace("/app")
     } catch (err) {
       console.error("Failed to save onboarding:", err)

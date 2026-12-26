@@ -118,6 +118,13 @@ export default function PracticePage() {
      an exam in mind, in which case the class level decides. */
   const [targetExam, setTargetExam] = useState("")
   const [savedSubjects, setSavedSubjects] = useState<string[]>([])
+  /* weak-topics, notes, homework and the learn empty state link here as
+     /app/practice?subject=<subject>. Read once at mount; an unknown subject
+     simply preselects nothing in ConfigForm. */
+  const [wantedSubject] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null
+    return new URLSearchParams(window.location.search).get("subject")
+  })
 
   const [quiz, setQuiz] = useState<Quiz | null>(null)
   const [generating, setGenerating] = useState(false)
@@ -360,6 +367,7 @@ export default function PracticePage() {
             exam={targetExam || examForClass(classLevel)}
             classLevel={classLevel}
             allowedSubjects={savedSubjects}
+            initialSubject={(wantedSubject as Subject | null) ?? null}
           />
         )}
       </div>
@@ -534,6 +542,7 @@ function ConfigForm({
   exam,
   classLevel,
   allowedSubjects,
+  initialSubject,
 }: {
   onSubmit: (subject: Subject, difficulty: string, count: number) => void
   disabled: boolean
@@ -541,8 +550,14 @@ function ConfigForm({
   exam: string
   classLevel: string
   allowedSubjects: string[]
+  /** Pre-selected from `?subject=` deep links (weak topics, notes, homework). */
+  initialSubject?: Subject | null
 }) {
-  const [subject, setSubject] = useState<Subject | null>(null)
+  /* Only a subject the student actually studies can be preselected; an unknown
+     one falls back to the blank "Pick a subject" option. */
+  const validInitial =
+    initialSubject && allowedSubjects.includes(initialSubject) ? initialSubject : null
+  const [subject, setSubject] = useState<Subject | null>(validInitial)
   const [difficulty, setDifficulty] = useState("Medium")
   const [count, setCount] = useState(5)
 

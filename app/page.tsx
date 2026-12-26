@@ -21,6 +21,8 @@ import { MarketingShell } from "@/components/marketing/marketing-shell"
 import { Container } from "@/components/ui/container"
 import { Section, SectionHeading } from "@/components/ui/section"
 import { SITE_URL, siteUrl } from "@/lib/site"
+import { getEffectivePlanPricing } from "@/lib/holiday-promo"
+import { planById } from "@/lib/plans"
 import { cn } from "@/lib/utils"
 import { WhatsAppButton } from "@/components/marketing/whatsapp-button"
 import { ExamCountdown } from "@/components/marketing/exam-countdown"
@@ -47,8 +49,12 @@ const DEMO_QUESTIONS = [
 const STATS = [
   { value: "JSS1–SS3", label: "Class and exam study tracks" },
   { value: "3 exams", label: "WAEC, NECO and JAMB practice" },
-  { value: "₦2,500", label: "Per month for all of it" },
+  { value: getEffectivePlanPricing(planById("monthly")!).price, label: "Per month for all of it" },
 ]
+
+/* One live price source: the Pro card and hero stat follow the Holiday Promo
+   the same way /pricing does, instead of a second hardcoded ₦2,500. */
+const MONTHLY_PRICING = getEffectivePlanPricing(planById("monthly")!)
 
 const STEPS = [
   {
@@ -334,7 +340,12 @@ export default function LandingPage() {
             <h3 className="mt-4 text-h3 text-white">Pro</h3>
             <p className="mt-1.5 text-body-sm text-ink-400">Everything, with nothing locked off.</p>
             <p className="mt-7 flex items-baseline gap-2">
-              <span className="text-display font-bold text-white">₦2,500</span>
+              {MONTHLY_PRICING.isPromo && (
+                <span className="text-body font-medium text-ink-400 line-through">
+                  {MONTHLY_PRICING.regularPrice}
+                </span>
+              )}
+              <span className="text-display font-bold text-white">{MONTHLY_PRICING.price}</span>
               <span className="text-caption font-semibold uppercase tracking-wider text-ink-400">
                 / month
               </span>
@@ -353,10 +364,10 @@ export default function LandingPage() {
               ))}
             </ul>
             <Link
-              href="/auth/signup"
+              href={signedIn ? "/app/upgrade" : "/pricing"}
               className="btn mt-8 min-h-[44px] w-full bg-accent-400 text-ink-950 hover:bg-accent-300"
             >
-              Upgrade to Pro
+              {signedIn ? "Upgrade now" : "See how to pay"}
             </Link>
           </div>
         </div>
