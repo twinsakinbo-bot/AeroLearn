@@ -27,7 +27,7 @@ import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
 import { ProgressBar } from "@/components/ui/progress-bar"
 import { SubjectIcon } from "@/components/ui/subject-icon"
-import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
+import { getLearnerJourneyFlags, isSubjectAllowedForLearner, normalizeLearnerProfile } from "@/lib/learner-profile"
 import { cn } from "@/lib/utils"
 
 /**
@@ -158,7 +158,11 @@ export default function DashboardPage() {
             count += list.length
             const done = list.filter((lesson) => completed.includes(lesson.id)).length
             progress[subject] = list.length > 0 ? Math.round((done / list.length) * 100) : 0
-            if (!upNext) {
+            /* "Up next" must be a lesson the learner may actually open: the
+               lesson page refuses subjects outside their saved set/class
+               (isLessonAllowedForLearner). Check the same rule here so the
+               dashboard's main button never lands on "Outside your study track". */
+            if (!upNext && isSubjectAllowedForLearner(normalized, subject)) {
               upNext = list.find((lesson) => !completed.includes(lesson.id)) ?? null
             }
           })

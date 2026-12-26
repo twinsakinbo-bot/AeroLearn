@@ -727,6 +727,17 @@ export default function OnboardingPage() {
             </SummaryRow>
           </dl>
 
+          {/* The cap bites exactly here: say what Pro changes and where to see it. */}
+          {!pro && capped && selectedSubjects.length >= limit && (
+            <p className="mt-3 rounded-lg border border-accent/30 bg-accent/[0.06] px-4 py-3 text-body-sm text-muted">
+              You picked all {limit} subjects the free plan allows.{" "}
+              <Link href="/pricing" className="font-semibold text-accent hover:underline">
+                Pro lifts the cap and unlocks unlimited mocks
+              </Link>
+              .
+            </p>
+          )}
+
           <label className="mt-4 flex min-h-[44px] items-start gap-3 rounded-lg border border-hairline p-3 text-body-sm text-muted">
             <input type="checkbox" checked={studyEmailsEnabled} onChange={(event) => setStudyEmailsEnabled(event.target.checked)} className="mt-1" />
             <span>Send me study reminders and learning tips by email. I can turn these off in Settings. Account and plan expiry emails still arrive.</span>
