@@ -6,7 +6,6 @@ const withPWA = require("@ducanh2912/next-pwa").default({
   cacheStartUrl: false,
   dynamicStartUrl: false,
   reloadOnOnline: true,
-  swcMinify: true,
   disable: process.env.NODE_ENV === "development",
   workboxOptions: {
     disableDevLogs: true,
@@ -74,7 +73,7 @@ const nextConfig = {
     ];
   },
   images: {
-    domains: ['lh3.googleusercontent.com'],
+    remotePatterns: [{ protocol: "https", hostname: "lh3.googleusercontent.com" }],
   },
   async redirects() {
     if (process.env.MAINTENANCE_MODE !== "1") return [];

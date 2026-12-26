@@ -525,12 +525,13 @@ export default function SignupPage() {
               </button>
             </IconField>
 
-            <ul className="space-y-1.5" aria-label="Password requirements">
+            <ul className="space-y-1.5" aria-label="Password requirements" aria-live="polite">
               {PASSWORD_RULES.map((rule) => {
                 const met = rule.test(password)
                 return <li key={rule.label} className="flex items-center gap-2 text-caption">
                   <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", met ? "border-success/40 bg-success/15 text-success" : "border-hairline")}>{met && <Check className="h-2.5 w-2.5" aria-hidden="true" />}</span>
                   <span className={met ? "font-medium text-success" : "text-muted"}>{rule.label}</span>
+                  <span className="sr-only">{met ? " — met" : " — not met"}</span>
                 </li>
               })}
             </ul>

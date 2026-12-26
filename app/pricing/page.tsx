@@ -25,9 +25,9 @@ const GROUPS: { heading: string; rows: { feature: string; free: Cell; pro: Cell 
   {
     heading: "Core",
     rows: [
-      { feature: "Saved subjects & study track", free: "Your chosen subjects", pro: "All available subjects" },
-      { feature: "Practice questions", free: "Starter practice", pro: "Unlimited" },
-      { feature: "Timed mock exams", free: "Up to 2 per week", pro: "Unlimited" },
+      { feature: "Saved subjects & study track", free: "Up to 9 (4 for JAMB only)", pro: "All available subjects" },
+      { feature: "Practice questions", free: "2 AI sets a day", pro: "Unlimited" },
+      { feature: "Timed mock exams", free: "2 a week (resets Monday)", pro: "Unlimited" },
       { feature: "Offline desktop app", free: true, pro: true },
     ],
   },
