@@ -5,41 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { auth, onAuthStateChanged } from "@/lib/auth"
 import { collection, db, doc, getDoc, getDocs, query, where } from "@/lib/db"
-import {
-  Award,
-  BookOpen,
-  CheckCircle2,
-  ChevronRight,
-  MessageCircle,
-  Loader2,
-  Sparkles,
-  Target,
-  Trophy,
-  Zap,
-  type LucideIcon,
-} from "lucide-react"
-
-import { JambDashboardNotes } from "@/components/learn/JambDashboardNotes"
-import { getJambDashboardSubjects } from "@/lib/jamb-dashboard-notes"
-import { EmptyState } from "@/components/ui/empty-state"
-import { LoadingState } from "@/components/ui/loading-state"
-import { PageHeader } from "@/components/ui/page-header"
-import { ProgressBar } from "@/components/ui/progress-bar"
-import { SubjectIcon } from "@/components/ui/subject-icon"
-import { getLearnerJourneyFlags, normalizeLearnerProfile } from "@/lib/learner-profile"
-import { cn } from "@/lib/utils"
-
-/**
- * Canvas confetti sits outside CSS, so the reduced-motion override in
- * globals.css cannot reach it. Load it dynamically so it never ships on the
- * initial dashboard bundle (most visits never trigger a celebration).
- */
 import type confetti from "canvas-confetti"
-  if (typeof window === "undefined") return
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-  const confetti = await import("canvas-confetti")
-  confetti.default(options)
-}
 import {
   Award,
   BookOpen,
@@ -113,7 +79,7 @@ function greetingFor(hour: number) {
 }
 
 /* Canvas confetti sits outside CSS, so the reduced-motion override in
-   globals.css cannot reach it. Load it dynamically so it never ships on the
+   globals.css cannot reach it. Load it on demand so it never ships in the
    initial dashboard bundle (most visits never trigger a celebration). */
 async function celebrate(options: confetti.Options) {
   if (typeof window === "undefined") return
