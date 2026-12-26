@@ -457,6 +457,17 @@ export default function PracticePage() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {options.map((option) => {
             const tone = optionTone(option, answer, correct, marked)
+            /* After checking, colour alone carried the verdict. Add words so a
+               colour-blind or screen-reader user gets the result too. */
+            const verdict = !marked
+              ? null
+              : tone === "correct"
+                ? option.letter === answer
+                  ? "Correct — your answer"
+                  : "Correct answer"
+                : tone === "wrong"
+                  ? "Your answer — incorrect"
+                  : null
             return (
               <li key={option.letter}>
                 <button
@@ -476,9 +487,19 @@ export default function PracticePage() {
                   >
                     {option.letter}
                   </span>
-                  <span className="text-body-sm font-medium text-foreground">
+                  <span className="min-w-0 flex-1 text-body-sm font-medium text-foreground">
                     {richText(option.text)}
                   </span>
+                  {verdict && (
+                    <span
+                      className={cn(
+                        "shrink-0 text-caption font-semibold",
+                        tone === "correct" ? "text-success" : "text-danger",
+                      )}
+                    >
+                      {verdict}
+                    </span>
+                  )}
                 </button>
               </li>
             )

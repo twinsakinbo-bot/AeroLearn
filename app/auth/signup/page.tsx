@@ -466,6 +466,11 @@ export default function SignupPage() {
         </p>
       )}
 
+      {/* Wizard step changes replace the page heading silently; announce them. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        Step {stepIndex + 1} of {steps.length}: {heading.title}. {heading.lede}
+      </p>
+
       {step === "account" && (
         <div className="animate-fade-in">
           <form onSubmit={handleNextFromAccount} className="space-y-5" noValidate>

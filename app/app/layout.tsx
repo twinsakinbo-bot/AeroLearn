@@ -1,7 +1,7 @@
 "use client"
 
 import { getCookieChoice, SAVED_ACCOUNTS_KEY } from "@/lib/cookie-preferences"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { auth, onAuthStateChanged, signOut, type User } from "@/lib/auth"
@@ -257,6 +257,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [streakMoment, setStreakMoment] = useState<number | null>(null)
+  const drawerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (streakMoment === null) return
@@ -370,6 +371,44 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     document.body.style.overflow = "hidden"
     return () => {
       document.body.style.overflow = previous
+    }
+  }, [drawerOpen])
+
+  // Move focus into the drawer when it opens, keep Tab inside it, and hand
+  // focus back to whatever opened it when it closes.
+  useEffect(() => {
+    if (!drawerOpen) return
+    const panel = drawerRef.current
+    if (!panel) return
+    const opener = document.activeElement as HTMLElement | null
+    const focusables = () =>
+      Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+    const first = focusables()[0]
+    first?.focus()
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return
+      const items = focusables()
+      if (items.length === 0) return
+      const firstItem = items[0]
+      const lastItem = items[items.length - 1]
+      const activeEl = document.activeElement as HTMLElement | null
+      if (event.shiftKey && (activeEl === firstItem || !panel.contains(activeEl))) {
+        event.preventDefault()
+        lastItem.focus()
+      } else if (!event.shiftKey && activeEl === lastItem) {
+        event.preventDefault()
+        firstItem.focus()
+      }
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.removeEventListener("keydown", onKeyDown)
+      opener?.focus?.()
     }
   }, [drawerOpen])
 
@@ -495,6 +534,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             className="absolute inset-0 animate-fade-in bg-ink-950/50"
           />
           <div
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-label="All sections"
