@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Mail, MapPin } from "lucide-react"
 
 import { Logo } from "@/components/ui/logo"
+import { SnowToggle } from "@/components/ui/snow-toggle"
 
 const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] = [
   {
@@ -82,9 +83,12 @@ export function SiteFooter() {
           <p className="text-caption text-muted">
             © {new Date().getFullYear()} AeroLearn. All rights reserved.
           </p>
-          <p className="text-caption text-subtle">
-            Not affiliated with WAEC, NECO or JAMB. Exam names are used descriptively.
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <SnowToggle />
+            <p className="text-caption text-subtle">
+              Not affiliated with WAEC, NECO or JAMB. Exam names are used descriptively.
+            </p>
+          </div>
         </div>
       </div>
     </footer>

@@ -115,7 +115,7 @@ function letterTone(selected: boolean, marked: boolean, correct: boolean) {
   if (marked && correct) return "bg-success text-white dark:text-ink-950"
   if (marked && selected) return "bg-danger text-white"
   if (selected) return "bg-accent text-white dark:text-ink-950"
-  return "bg-surface-sunken text-subtle"
+  return "bg-surface-sunken text-muted"
 }
 
 async function fetchChallenges(): Promise<Challenge[]> {
@@ -489,7 +489,7 @@ export default function ChallengesPage() {
                       "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-caption font-bold tabular-nums",
                       position === 0
                         ? "bg-streak/[0.12] text-streak"
-                        : "bg-surface-sunken text-subtle",
+                        : "bg-surface-sunken text-muted",
                     )}
                   >
                     {position + 1}

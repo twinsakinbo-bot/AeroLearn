@@ -127,7 +127,7 @@ export function QuestionEditor({ question, onSave, onCancel }: QuestionEditorPro
                     "flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border text-caption font-bold transition",
                     checked
                       ? "border-success bg-success/10 text-success"
-                      : "border-hairline bg-surface-sunken text-subtle hover:border-accent/40",
+                      : "border-hairline bg-surface-sunken text-muted hover:border-accent/40",
                   )}
                 >
                   <input

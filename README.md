@@ -49,7 +49,8 @@ For the full Supabase project setup and troubleshooting notes, see [SUPABASE_SET
 | `EMAIL_UNSUBSCRIBE_SECRET` | Server only | Signed unsubscribe links |
 | `ADMIN_NOTIFICATION_EMAIL` | Server only | Receipt and status alerts |
 | `ALOC_ACCESS_TOKEN`, `YOUTUBE_API_KEY`, `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY` | Server only | Optional content integrations |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Browser | Optional unsigned avatar uploads; configure the preset separately |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Browser | Unsigned uploads (chat images, voice notes, avatars); uploads stay off when unset |
+| `NEXT_PUBLIC_CLOUDINARY_PRESET` | Browser | Unsigned preset name; defaults to `aerolearn_avatars` when unset |
 | `MAINTENANCE_MODE` | Server | `1` gates `/app` and `/admin` |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Desktop UI | Optional desktop Supabase connectivity; public key only |
 | `SUPABASE_TEST_DATABASE_URL` | Local test shell | Disposable database for read-only policy checks |

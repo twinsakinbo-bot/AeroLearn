@@ -692,7 +692,7 @@ export default function AdminLessonEditorPage() {
                         {problems.size} to fix
                       </span>
                     )}
-                    <span className="rounded-full bg-surface-sunken px-2.5 py-1 text-caption font-semibold text-subtle">
+                    <span className="rounded-full bg-surface-sunken px-2.5 py-1 text-caption font-semibold text-muted">
                       {homework.length} question{homework.length === 1 ? "" : "s"}
                     </span>
                   </span>

@@ -608,7 +608,7 @@ export default function AdminLicencesPage() {
                     <div className="min-w-0">
                       <p className="flex items-center gap-2 text-body-sm font-semibold text-foreground">
                         {batch.planName}
-                        <span className="badge bg-surface-sunken text-subtle">
+                        <span className="badge bg-surface-sunken text-muted">
                           {batch.channel}
                         </span>
                         {batch.settled && (

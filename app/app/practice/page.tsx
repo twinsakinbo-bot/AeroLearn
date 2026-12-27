@@ -90,16 +90,27 @@ const OPTION_CLASSES = {
   selected: "border-accent bg-accent/[0.06] ring-1 ring-accent",
   correct: "border-success bg-success/[0.06] ring-1 ring-success",
   wrong: "border-danger bg-danger/[0.06] ring-1 ring-danger",
-  dimmed: "border-hairline bg-surface opacity-40",
+  /* No opacity: a 40%-opaque label failed AA. Dim by colour token instead. */
+  dimmed: "border-hairline bg-surface-sunken",
 }
 
+/* Filled letter badges follow the same dark-text-on-light-fill pattern as
+   .btn-success / .btn-danger in globals.css (white on success-600 was ~3.9:1). */
 const LETTER_CLASSES = {
   idle: "bg-surface-sunken text-muted",
   selected: "bg-accent text-white dark:text-ink-950",
-  correct: "bg-success text-white",
-  wrong: "bg-danger text-white",
-  dimmed: "bg-surface-sunken text-subtle",
+  correct: "bg-success-400 text-ink-950",
+  wrong: "bg-danger-400 text-ink-950",
+  dimmed: "bg-surface-sunken text-muted",
 }
+
+const OPTION_LABEL_CLASSES = {
+  idle: "text-foreground",
+  selected: "text-foreground",
+  correct: "text-foreground",
+  wrong: "text-foreground",
+  dimmed: "text-muted",
+} as const
 
 function formatTime(seconds: number) {
   const m = Math.floor(seconds / 60)
@@ -487,7 +498,7 @@ export default function PracticePage() {
                   >
                     {option.letter}
                   </span>
-                  <span className="min-w-0 flex-1 text-body-sm font-medium text-foreground">
+                  <span className={cn("min-w-0 flex-1 text-body-sm font-medium", OPTION_LABEL_CLASSES[tone])}>
                     {richText(option.text)}
                   </span>
                   {verdict && (

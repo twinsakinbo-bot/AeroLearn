@@ -475,7 +475,7 @@ export default function QuestionImporterPage() {
                       ? "border-accent bg-accent text-white"
                       : done
                         ? "border-accent/40 bg-accent/10 text-accent"
-                        : "border-hairline bg-surface-sunken text-subtle",
+                        : "border-hairline bg-surface-sunken text-muted",
                   )}
                 >
                   <Icon size={16} aria-hidden="true" />

@@ -43,7 +43,7 @@ export default function DownloadPage() {
                     className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-hairline ${
                       isLatest
                         ? "bg-surface-sunken text-accent"
-                        : "bg-surface-sunken text-subtle"
+                        : "bg-surface-sunken text-muted"
                     }`}
                   >
                     {isLatest ? (

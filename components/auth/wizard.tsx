@@ -66,10 +66,12 @@ export function StepRail({ labels, index }: { labels: string[]; index: number })
             <span
               className={cn(
                 "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-caption font-semibold",
-                i < index && "border-success/35 bg-success/12 text-success",
+                /* success-700 on a 12% success tint is 5.1:1; the success token
+                   itself was 3.5:1 there in light mode. */
+                i < index && "border-success/35 bg-success/12 text-success-700 dark:text-success",
                 i === index &&
                   "border-transparent bg-brand-800 text-white dark:bg-accent-400 dark:text-ink-950",
-                i > index && "border-hairline bg-surface-sunken text-subtle",
+                i > index && "border-hairline bg-surface-sunken text-muted",
               )}
             >
               {i < index ? <Check className="h-3.5 w-3.5" /> : i + 1}

@@ -461,11 +461,11 @@ export default function AlocSyncPage() {
                   {questions.length} usable question{questions.length === 1 ? "" : "s"}
                 </h2>
                 <p className="mt-1 flex flex-wrap gap-1.5">
-                  {source.exam && <span className="badge bg-surface-sunken text-subtle">{source.exam}</span>}
+                  {source.exam && <span className="badge bg-surface-sunken text-muted">{source.exam}</span>}
                   {source.subject && (
-                    <span className="badge bg-surface-sunken text-subtle">{source.subject}</span>
+                    <span className="badge bg-surface-sunken text-muted">{source.subject}</span>
                   )}
-                  <span className="badge bg-surface-sunken text-subtle">
+                  <span className="badge bg-surface-sunken text-muted">
                     {source.year ? source.year : "Whatever years ALOC sent"}
                   </span>
                   {skipped.length > 0 && (

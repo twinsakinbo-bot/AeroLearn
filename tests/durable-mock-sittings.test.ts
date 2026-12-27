@@ -20,7 +20,7 @@ const NOW_MS = Date.parse("2026-12-21T12:00:00Z")
 interface MockUserDoc {
   learningMode: "exam"
   examType: "JAMB"
-  examBoards: ["JAMB", "WAEC"]
+  examBoards: Array<"JAMB" | "WAEC">
   subjects: string[]
   onboardingCompleted: true
   subscription: string
@@ -359,6 +359,11 @@ describe("durable mock sitting cross-sign-in lifecycle", () => {
       subjects: ["English Language", "Mathematics", "Physics", "Chemistry"],
       onboardingCompleted: true,
       subscription: "free",
+      xp: 0,
+      coins: 0,
+      totalQuestionsAnswered: 0,
+      totalQuestionsCorrect: 0,
+      subjectsStudied: [],
     })
 
     const started = await startDurableMockSitting({

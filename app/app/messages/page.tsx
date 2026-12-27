@@ -42,6 +42,7 @@ import {
 import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
+import { uploadToCloudinary } from "@/lib/uploads"
 
 import { LoadingState } from "@/components/ui/loading-state"
 import { cn } from "@/lib/utils"
@@ -708,20 +709,8 @@ export default function MessagesPage() {
     }
   }
 
-  const uploadTo = async (kind: "image" | "video", file: Blob, filename?: string) => {
-    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "rwlflvjg"
-    const form = new FormData()
-    if (filename) form.append("file", file, filename)
-    else form.append("file", file)
-    form.append("upload_preset", "aerolearn_avatars")
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${kind}/upload`, {
-      method: "POST",
-      body: form,
-    })
-    const data = await res.json()
-    if (!data.secure_url) throw new Error("The upload failed.")
-    return data.secure_url as string
-  }
+  const uploadTo = (kind: "image" | "video", file: Blob, filename?: string) =>
+    uploadToCloudinary(file, kind, { filename, folder: uid ? `messages/${uid}` : undefined })
 
   const sendVoiceNote = async (blob: Blob) => {
     const conv = activeConv
@@ -1606,7 +1595,7 @@ export default function MessagesPage() {
                         disabled
                         title="AI voice replies are unavailable until a transcription model is added to the gateway"
                         aria-label="AI voice notes unavailable"
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-hairline bg-surface-sunken text-subtle opacity-50"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-hairline bg-surface-sunken text-muted opacity-50"
                       >
                         <Mic size={18} aria-hidden="true" />
                       </button>

@@ -23,8 +23,10 @@ export const OPTION_LETTERS = ["A", "B", "C", "D"] as const
 export type OptionLetter = (typeof OPTION_LETTERS)[number]
 
 /** The canonical shape, loosened to what the database may actually hand back. */
-export type StoredQuestion = Partial<Omit<PracticeQuestion, "options">> & {
+export type StoredQuestion = Partial<Omit<PracticeQuestion, "options" | "correctAnswer">> & {
   id?: string
+  /** Usually a letter, but legacy rows stored the option text or an index. */
+  correctAnswer?: unknown
   /** Some rows use `text` rather than `question`. */
   text?: string
   /** A map, an array of strings, or an array of `{ id, text }` objects. */

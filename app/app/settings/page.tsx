@@ -10,6 +10,7 @@ import Link from "next/link"
 import { LearningPathFields } from "@/components/onboarding/LearningPathFields"
 import { LoadingState } from "@/components/ui/loading-state"
 import { PageHeader } from "@/components/ui/page-header"
+import { SnowToggle } from "@/components/ui/snow-toggle"
 import {
   buildLearnerProfilePatch,
   normalizeLearnerProfile,
@@ -150,6 +151,16 @@ export default function SettingsPage() {
               else if (banner?.tone === "error") setBanner(null)
             }}
           />
+        </section>
+
+        <section className="card p-5 sm:p-6">
+          <h2 className="text-body font-semibold text-foreground">Appearance</h2>
+          <p className="mt-1 text-body-sm text-muted">
+            A little seasonal decoration, off by default on low-end phones.
+          </p>
+          <div className="mt-3">
+            <SnowToggle />
+          </div>
         </section>
 
         <section className="card p-5 sm:p-6">

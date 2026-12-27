@@ -95,7 +95,7 @@ function letterTone(selected: boolean, marked: boolean, correct: boolean) {
   if (marked && correct) return "bg-success text-white dark:text-ink-950"
   if (marked && selected) return "bg-danger text-white"
   if (selected) return "bg-accent text-white dark:text-ink-950"
-  return "bg-surface-sunken text-subtle"
+  return "bg-surface-sunken text-muted"
 }
 
 export default function LessonViewPage() {

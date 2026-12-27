@@ -13,6 +13,7 @@ import {
   type User,
 } from "@/lib/auth"
 import { db, deleteDoc, doc, getDoc, updateDoc } from "@/lib/db"
+import { uploadToCloudinary } from "@/lib/uploads"
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -93,7 +94,7 @@ const PLAN_META: Record<
     label: "Free",
     hint: "Daily caps on practice, mock exams and the tutor.",
     icon: UserIcon,
-    chip: "bg-surface-sunken text-subtle",
+    chip: "bg-surface-sunken text-muted",
   },
   pending: {
     label: "Pending review",
@@ -207,23 +208,12 @@ export default function ProfilePage() {
 
     setUploading(true)
     try {
-      const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "rwlflvjg"
-      const body = new FormData()
-      body.append("file", file)
-      body.append("upload_preset", "aerolearn_avatars")
-      body.append("folder", `avatars/${authUser.uid}`)
+      const url = await uploadToCloudinary(file, "image", { folder: `avatars/${authUser.uid}` })
 
-      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-        method: "POST",
-        body,
-      })
-      const data = await res.json()
-      if (!data.secure_url) throw new Error("The upload did not return an image URL.")
-
-      await updateProfile(authUser, { photoURL: data.secure_url })
-      await updateDoc(doc(db, "users", authUser.uid), { photoURL: data.secure_url })
-      setPhotoURL(data.secure_url)
-      setProfile((prev: any) => ({ ...prev, photoURL: data.secure_url }))
+      await updateProfile(authUser, { photoURL: url })
+      await updateDoc(doc(db, "users", authUser.uid), { photoURL: url })
+      setPhotoURL(url)
+      setProfile((prev: any) => ({ ...prev, photoURL: url }))
       flash("success", "Photo updated.")
     } catch (error: any) {
       console.error("Avatar upload failed:", error)
@@ -411,7 +401,7 @@ export default function ProfilePage() {
 
       <section className="card flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:p-8 sm:text-left">
         <div className="relative shrink-0">
-          <span className={cn("flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-surface-sunken text-subtle", frameClass(profile?.equippedFrame))}>
+          <span className={cn("flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-surface-sunken text-muted", frameClass(profile?.equippedFrame))}>
             {uploading ? (
               <Loader2 size={24} className="animate-spin text-accent" aria-hidden="true" />
             ) : photoURL ? (
@@ -674,7 +664,7 @@ export default function ProfilePage() {
             </ul>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-              <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-surface-sunken text-subtle">
+              <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-surface-sunken text-muted">
                 <BookOpen size={20} aria-hidden="true" />
               </span>
               <p className="text-body-sm text-muted">No subjects chosen yet.</p>
