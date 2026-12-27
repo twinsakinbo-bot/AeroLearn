@@ -95,6 +95,10 @@ const SUBJECT_CAP = 4
    already survives reload). Cleared on submit or exit. */
 const LEGACY_MOCK_STORAGE_KEY = "aerolearn-legacy-mock-attempt"
 
+/** Any mock request that has not answered in this long is treated as failed,
+ *  so a stalled connection can never look like a successful save. */
+const REQUEST_TIMEOUT_MS = 12_000
+
 type PersistedLegacyMock = {
   questions: StoredQuestion[]
   answers: Record<string, OptionLetter>
@@ -125,16 +129,27 @@ const OPTION_CLASSES = {
   selected: "border-accent bg-accent/[0.06] ring-1 ring-accent",
   correct: "border-success bg-success/[0.06]",
   wrong: "border-danger bg-danger/[0.06]",
-  dimmed: "border-hairline bg-surface opacity-40",
+  /* No opacity: a 40%-opaque label failed AA. Dim by colour token instead. */
+  dimmed: "border-hairline bg-surface-sunken",
 }
 
+/* Filled letter badges follow the same dark-text-on-light-fill pattern as
+   .btn-success / .btn-danger in globals.css (white on success-600 was ~4.1:1). */
 const LETTER_CLASSES = {
   idle: "bg-surface-sunken text-muted",
   selected: "bg-accent text-white dark:text-ink-950",
-  correct: "bg-success text-white",
-  wrong: "bg-danger text-white",
-  dimmed: "bg-surface-sunken text-subtle",
+  correct: "bg-success-400 text-ink-950",
+  wrong: "bg-danger-400 text-ink-950",
+  dimmed: "bg-surface-sunken text-muted",
 }
+
+const OPTION_LABEL_CLASSES = {
+  idle: "text-foreground",
+  selected: "text-foreground",
+  correct: "text-foreground",
+  wrong: "text-foreground",
+  dimmed: "text-muted",
+} as const
 
 function formatTime(seconds: number) {
   const h = Math.floor(seconds / 3600)
@@ -212,6 +227,7 @@ export default function MockExamsPage() {
           Authorization: `Bearer ${token}`,
         },
         cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         body: JSON.stringify(board ? { board } : {}),
       })
       const json = (await response.json().catch(() => null)) as
@@ -249,6 +265,7 @@ export default function MockExamsPage() {
       const response = await fetch(`/api/mock-exams/sittings${qs}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
       if (response.status === 404) {
         setStagedAvailable(false)
@@ -298,6 +315,7 @@ export default function MockExamsPage() {
             Authorization: `Bearer ${token}`,
           },
           cache: "no-store",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           body: JSON.stringify({
             action: "start",
             board: evaluation.board,
@@ -344,6 +362,7 @@ export default function MockExamsPage() {
           Authorization: `Bearer ${token}`,
         },
         cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         body: JSON.stringify({
           action: "save",
           attemptId,
@@ -364,9 +383,9 @@ export default function MockExamsPage() {
   )
 
   const submitStagedSitting = useCallback(
-    async (attemptId: string, finalAnswers: Record<string, OptionKey>) => {
+    async (attemptId: string, finalAnswers: Record<string, OptionKey>): Promise<boolean> => {
       const currentUser = auth.currentUser
-      if (!currentUser) return
+      if (!currentUser) return false
       setStagedBusy(true)
       setBanner(null)
       try {
@@ -378,6 +397,7 @@ export default function MockExamsPage() {
             Authorization: `Bearer ${token}`,
           },
           cache: "no-store",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           body: JSON.stringify({
             action: "submit",
             attemptId,
@@ -395,14 +415,16 @@ export default function MockExamsPage() {
           | null
         if (!response.ok || !json?.ok || !json.review) {
           setBanner({ tone: "error", text: json?.error || "Could not submit your mock. Your saved answers are safe." })
-          return
+          return false
         }
         setStagedActiveAttempt(null)
         setStagedReview(json.review)
         if (json.quota) setStagedQuota(json.quota)
         if (Array.isArray(json.history)) setStagedHistory(json.history)
+        return true
       } catch {
         setBanner({ tone: "error", text: "Network error submitting your mock. Your saved answers are safe." })
+        return false
       } finally {
         setStagedBusy(false)
       }
@@ -785,7 +807,7 @@ export default function MockExamsPage() {
                             >
                               {option.letter}
                             </span>
-                            <span className="text-body-sm font-medium text-foreground">{richText(option.text)}</span>
+                            <span className={cn("text-body-sm font-medium", OPTION_LABEL_CLASSES[tone])}>{richText(option.text)}</span>
                           </div>
                         </li>
                       )
@@ -907,7 +929,7 @@ export default function MockExamsPage() {
                     >
                       {option.letter}
                     </span>
-                    <span className="text-body-sm font-medium text-foreground">
+                    <span className={cn("text-body-sm font-medium", OPTION_LABEL_CLASSES[tone])}>
                       {richText(option.text)}
                     </span>
                   </button>

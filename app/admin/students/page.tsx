@@ -65,7 +65,7 @@ type Student = {
 }
 
 const PLAN_CHIP: Record<string, string> = {
-  free: "bg-surface-sunken text-subtle",
+  free: "bg-surface-sunken text-muted",
   pending: "bg-warn/10 text-warn",
   weekly: "bg-accent/10 text-accent",
   monthly: "bg-accent/10 text-accent",

@@ -8,7 +8,7 @@ const enabled = {
   AEROLEARN_GATEWAY_PRIVACY_APPROVED: "true",
 }
 const text = { role: "user", content: "Explain photosynthesis in a sentence." } as const
-function fixture(env: NodeJS.ProcessEnv, response = () => Response.json({ choices: [{ message: { content: "Synthetic response." } }] })) {
+function fixture(env: Record<string, string | undefined>, response = () => Response.json({ choices: [{ message: { content: "Synthetic response." } }] })) {
   const calls: Array<{ url: string; req: RequestInit; body: any }> = []
   let tokens = 0
   const api = createGateway({ env, token: async () => `fake-oidc-${++tokens}`,

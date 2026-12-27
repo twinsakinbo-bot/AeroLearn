@@ -44,7 +44,9 @@ export interface StagedMockRunnerProps {
   review: SittingReviewResult | null
   busy: boolean
   onSaveAnswer: (attemptId: string, questionId: string, option: OptionKey) => Promise<void>
-  onSubmit: (attemptId: string, finalAnswers: Record<string, OptionKey>) => Promise<void>
+  /** Resolves `true` when the sitting was submitted, `false` when the request
+   *  failed (the page shows its own banner), so the runner can retry. */
+  onSubmit: (attemptId: string, finalAnswers: Record<string, OptionKey>) => Promise<boolean>
   onCloseReview: () => void
 }
 
@@ -63,7 +65,10 @@ export function StagedMockRunner({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [calcOpen, setCalcOpen] = useState(false)
-  const autoSubmittedRef = useRef<string | null>(null)
+  /* Answer that failed to save, so "Retry save" can resend exactly that pick. */
+  const [failedPick, setFailedPick] = useState<{ questionId: string; option: OptionKey } | null>(null)
+  /* Auto-submit bookkeeping: retry once on failure, never more. */
+  const autoSubmitRef = useRef<{ attemptId: string; tries: number; inFlight: boolean } | null>(null)
   const answersRef = useRef<Record<string, OptionKey>>({})
 
   useEffect(() => {
@@ -77,23 +82,41 @@ export function StagedMockRunner({
     setDrawerOpen(false)
     setConfirmOpen(false)
     setCalcOpen(false)
-    autoSubmittedRef.current = null
+    setFailedPick(null)
+    autoSubmitRef.current = null
   }, [activeSitting])
 
   useEffect(() => {
     if (!activeSitting) return
     const expiresMs = Date.parse(activeSitting.expiresAtIso)
+    let cancelled = false
     const tick = () => {
       const next = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1_000))
       setRemainingSeconds(next)
-      if (next === 0 && autoSubmittedRef.current !== activeSitting.attemptId) {
-        autoSubmittedRef.current = activeSitting.attemptId
-        void onSubmit(activeSitting.attemptId, answersRef.current)
+      if (next !== 0 || cancelled) return
+      const attemptId = activeSitting.attemptId
+      let state = autoSubmitRef.current
+      if (!state || state.attemptId !== attemptId) {
+        state = { attemptId, tries: 0, inFlight: false }
+        autoSubmitRef.current = state
       }
+      if (state.inFlight || state.tries >= 2) return
+      state.inFlight = true
+      state.tries += 1
+      /* ok === false: the next tick retries once (tries < 2). ok === true: the
+         page has swapped in the review, which unmounts this timer. */
+      void onSubmit(attemptId, answersRef.current)
+        .catch(() => false)
+        .finally(() => {
+          if (autoSubmitRef.current) autoSubmitRef.current.inFlight = false
+        })
     }
     tick()
     const timer = window.setInterval(tick, 1_000)
-    return () => window.clearInterval(timer)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
   }, [activeSitting, onSubmit])
 
   const answeredCount = useMemo(() => {
@@ -109,10 +132,17 @@ export function StagedMockRunner({
     setSaveState("saving")
     try {
       await onSaveAnswer(activeSitting.attemptId, questionId, option)
+      setFailedPick(null)
       setSaveState("saved")
     } catch {
+      setFailedPick({ questionId, option })
       setSaveState("error")
     }
+  }
+
+  const retrySave = () => {
+    if (!activeSitting || !failedPick) return
+    void handlePick(failedPick.questionId, failedPick.option)
   }
 
   if (review) {
@@ -267,9 +297,18 @@ export function StagedMockRunner({
               : saveState === "saved"
                 ? "Saved"
                 : saveState === "error"
-                  ? "Retry save"
+                  ? "Not saved"
                   : ""}
           </span>
+          {saveState === "error" && failedPick && (
+            <button
+              type="button"
+              onClick={retrySave}
+              className="min-h-[44px] rounded-lg border border-danger/40 bg-danger/[0.08] px-3 text-caption font-bold text-danger"
+            >
+              Retry save
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

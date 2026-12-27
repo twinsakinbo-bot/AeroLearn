@@ -77,7 +77,7 @@ const TERM_CHIP: Record<1 | 2 | 3 | 4, string> = {
   1: "bg-success/10 text-success",
   2: "bg-accent/10 text-accent",
   3: "bg-warn/10 text-warn",
-  4: "bg-surface-sunken text-subtle",
+  4: "bg-surface-sunken text-muted",
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" })
@@ -477,7 +477,7 @@ export default function AdminCurriculumPage() {
                       <span className="inline-flex items-center gap-1">
                         <Link
                           href={`/admin/lesson-editor?lesson=${row.id}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-subtle transition-colors hover:bg-surface-sunken hover:text-accent"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-sunken hover:text-accent"
                         >
                           <Pencil size={15} aria-hidden="true" />
                           <span className="sr-only">Edit {row.topicTitle}</span>

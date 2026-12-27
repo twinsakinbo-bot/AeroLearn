@@ -597,7 +597,7 @@
   .node-done   { --node-edge: #067352; @apply bg-success-400 text-ink-950; }
   .node-active { --node-edge: #16295C; @apply bg-brand-600 text-white; }
   .node-bonus  { --node-edge: #C97F04; @apply bg-gold-400 text-ink-950; }
-  .node-locked { @apply border-hairline bg-surface-sunken text-subtle; }
+  .node-locked { @apply border-hairline bg-surface-sunken text-muted; }
 
   /** The connector between two nodes. */
   .spine      { @apply mx-auto h-7 w-2 rounded-full bg-hairline; }

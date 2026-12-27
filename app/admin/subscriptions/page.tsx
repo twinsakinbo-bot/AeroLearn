@@ -396,7 +396,7 @@ export default function AdminSubscriptionsPage() {
               {requests.length} waiting
             </span>
             {totals.map(([label, count]) => (
-              <span key={label} className="badge bg-surface-sunken text-subtle">
+              <span key={label} className="badge bg-surface-sunken text-muted">
                 {count} × {label}
               </span>
             ))}

@@ -78,7 +78,7 @@ export function Tabs<T extends string>({
               <span
                 className={cn(
                   "rounded-full px-1.5 py-0.5 text-[11px] font-bold",
-                  active ? "bg-accent/[0.12] text-accent" : "bg-surface-sunken text-subtle",
+                  active ? "bg-accent/[0.12] text-accent" : "bg-surface-sunken text-muted",
                 )}
               >
                 {count}

@@ -134,16 +134,16 @@ export function QuestionPreviewTable({
                           </span>
                         )}
                         {question.subject && (
-                          <span className="badge bg-surface-sunken text-subtle">
+                          <span className="badge bg-surface-sunken text-muted">
                             {question.subject}
                           </span>
                         )}
                         {question.topic && (
-                          <span className="badge bg-surface-sunken text-subtle">
+                          <span className="badge bg-surface-sunken text-muted">
                             {question.topic}
                           </span>
                         )}
-                        <span className="badge bg-surface-sunken text-subtle">
+                        <span className="badge bg-surface-sunken text-muted">
                           Answer {question.correctAnswer || "—"}
                         </span>
                       </span>
@@ -238,7 +238,7 @@ export function QuestionPreviewTable({
                                   "flex h-6 w-6 shrink-0 items-center justify-center rounded text-caption font-bold",
                                   correct
                                     ? "bg-success/10 text-success"
-                                    : "bg-surface-sunken text-subtle",
+                                    : "bg-surface-sunken text-muted",
                                 )}
                               >
                                 {letter}

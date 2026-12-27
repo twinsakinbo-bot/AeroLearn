@@ -471,14 +471,14 @@ export default function LessonImporterPage() {
                       </div>
 
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <span className="badge bg-surface-sunken text-subtle">
+                        <span className="badge bg-surface-sunken text-muted">
                           {row.lesson.subject || "No subject"}
                         </span>
-                        <span className="badge bg-surface-sunken text-subtle">
+                        <span className="badge bg-surface-sunken text-muted">
                           {row.lesson.classLevel || "No class"}
                         </span>
                         {row.lesson.term && (
-                          <span className="badge bg-surface-sunken text-subtle">
+                          <span className="badge bg-surface-sunken text-muted">
                             {row.lesson.term}
                           </span>
                         )}

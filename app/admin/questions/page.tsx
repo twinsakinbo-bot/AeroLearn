@@ -577,14 +577,14 @@ export default function QuestionsPage() {
                     />
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="badge bg-surface-sunken text-subtle">
+                      <span className="badge bg-surface-sunken text-muted">
                         {row.subject || "No subject"}
                       </span>
-                      <span className="badge bg-surface-sunken text-subtle">
+                      <span className="badge bg-surface-sunken text-muted">
                         {row.exam || "No exam"} {row.year || ""}
                       </span>
                       {row.topic && (
-                        <span className="badge bg-surface-sunken text-subtle">{row.topic}</span>
+                        <span className="badge bg-surface-sunken text-muted">{row.topic}</span>
                       )}
                       {row.explanation ? (
                         <span className="badge bg-success/10 text-success">Explained</span>

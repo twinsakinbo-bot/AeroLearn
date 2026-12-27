@@ -21,7 +21,7 @@ const TONE_CHIP = {
   warn: "bg-warn/10 text-warn",
   danger: "bg-danger/10 text-danger",
   streak: "bg-streak/10 text-streak",
-  neutral: "bg-surface-sunken text-subtle",
+  neutral: "bg-surface-sunken text-muted",
 }
 
 export interface StatCardProps {

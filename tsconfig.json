@@ -36,6 +36,7 @@
     "app",
     "components",
     "lib",
+    "tests",
     ".next/types/**/*.ts"
   ],
   "exclude": [

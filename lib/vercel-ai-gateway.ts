@@ -16,12 +16,14 @@ export class AiGatewayError extends Error {
 }
 
 type GatewayScope = "general" | "lesson-text"
+/** Read-only view of the environment, so tests can pass plain objects. */
+export type GatewayEnv = Readonly<Record<string, string | undefined>>
 
-export function gatewayLessonTextOnly(env: NodeJS.ProcessEnv) {
+export function gatewayLessonTextOnly(env: GatewayEnv) {
   return env.AEROLEARN_GATEWAY_ROLLOUT === "lesson-text-only"
 }
 
-export function gatewayReady(env: NodeJS.ProcessEnv, scope: GatewayScope = "general") {
+export function gatewayReady(env: GatewayEnv, scope: GatewayScope = "general") {
   const scopeMatches = scope === "lesson-text"
     ? gatewayLessonTextOnly(env)
     : !env.AEROLEARN_GATEWAY_ROLLOUT
@@ -37,20 +39,20 @@ export function gatewayVoiceReady() {
   return false
 }
 
-export function gatewayAlocReviewReady(env: NodeJS.ProcessEnv) {
+export function gatewayAlocReviewReady(env: GatewayEnv) {
   return gatewayReady(env) && env.AEROLEARN_GATEWAY_ALOC_REVIEW_APPROVED === "true"
 }
 
-export function gatewayLessonAutomationReady(env: NodeJS.ProcessEnv) {
+export function gatewayLessonAutomationReady(env: GatewayEnv) {
   return gatewayReady(env) && env.AEROLEARN_GATEWAY_LESSON_AUTOMATION_ENABLED === "true"
 }
 
-export function gatewayAlocAutomationReady(env: NodeJS.ProcessEnv) {
+export function gatewayAlocAutomationReady(env: GatewayEnv) {
   return gatewayAlocReviewReady(env) && env.AEROLEARN_GATEWAY_ALOC_SYNC_ENABLED === "true"
 }
 
 export function createGateway(options: {
-  env: NodeJS.ProcessEnv
+  env: GatewayEnv
   token: () => Promise<string>
   fetcher: typeof fetch
 }) {
